@@ -1,5 +1,5 @@
-// SSE 事件契约:与后端 Converge/agent/events.py 一一对应,
-// 另含 routes_chat.py 首帧 session 事件。
+// SSE 事件契约:与后端 Converge/common/event.py 一一对应,
+// 另含 router/chat.py 首帧 session 事件。
 
 export interface SessionEvent {
   type: 'session';
@@ -80,23 +80,26 @@ export interface HealthData {
 
 export type HealthResponse = Envelope<HealthData>;
 
-/** GET /api/v1/sessions 列表项(后端 api/router_session.py 的 SessionOut) */
+/** GET /api/v1/sessions 列表项(后端 router/schema.py 的 SessionOut) */
 export interface SessionSummary {
   session_id: string;
   /** 首轮用户消息截断生成;null = 还没聊过,前端兜底"新对话" */
   title: string | null;
-  model: string | null;
   /** 回合断点,v1 不用 */
   pending: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
 }
 
-/** GET /api/v1/sessions/{id}/messages 列表项(MessageOut) */
+/** GET /api/v1/sessions/{id}/messages 列表项(后端 router/schema.py 的 MessageOut) */
 export interface HistoryMessage {
   seq: number;
   role: 'user' | 'assistant' | 'tool' | 'system';
   content: string | null;
+  /** 工具调用记录,v1 恒为 null */
+  tool_calls: Record<string, unknown>[] | null;
+  /** 关联的工具调用 id,v1 恒为 null */
+  tool_call_id: string | null;
   created_at: string;
 }
 
