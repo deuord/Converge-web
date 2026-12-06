@@ -83,7 +83,7 @@ tests/          # 纯函数单测（SSE 解析等），vitest
 ```
 
 - 组件文件名 PascalCase，class 命名 camelCase；删除组件时同步清理 CSS class 与未引用图标
-- API 类型与后端 `agent/events.py` / 路由 pydantic 模型一一对应，后端改契约前端必须同步 `types.ts`
+- API 类型与后端 `common/event.py` / 路由 pydantic 模型一一对应，后端改契约前端必须同步 `types.ts`
 
 ### 4.5 验证底线
 
@@ -117,10 +117,10 @@ converge-web/
 ## 7. API 契约（对齐后端现状）
 
 - 统一信封：`{code, message, data}`；health 与会话接口走 envelope，chat 走 SSE 帧
-- `GET /api/health` → `data: {status, default, models[]}`
-- `GET /api/sessions?page=&page_size=` → `data: {items: SessionSummary[], total, page, page_size}`，`SessionSummary{session_id, title, updated_at}`，后端默认 updated_at 降序
-- `GET /api/sessions/{id}/messages` → `data: {items: HistoryMessage[], ...}`，前端自动翻页拼全量
-- `DELETE /api/sessions/{id}` → 200；重复删 404（前端捕获后兜底刷列表）
+- `GET /api/health` → `data: {default, models[]}`（后端只返回 default 与 models 名列表，不返回 status）
+- `GET /api/v1/sessions?page=&page_size=` → `data: {items: SessionSummary[], total, page, page_size}`，`SessionSummary{session_id, title, updated_at}`，后端默认 updated_at 降序
+- `GET /api/v1/sessions/{id}/messages` → `data: {items: HistoryMessage[], ...}`，前端自动翻页拼全量
+- `DELETE /api/v1/sessions/{id}` → 200；重复删 404（前端捕获后兜底刷列表）
 - `POST /api/v1/chat`（SSE `data: {json}\n\n`）：`session` / `chunk` / `done` / `error{message, code}` / `tool_call` / `confirm_request` / `ask_user`；error `code=404`（会话失效）→ 前端回退新会话，`code=502`（LLM 失败）→ 错误卡片
 
 ## 8. 数据流
