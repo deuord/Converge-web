@@ -66,6 +66,18 @@ export interface ChatRequest {
   model?: string;
 }
 
+/** 断点续跑请求(后端 ResumeRequest):confirm 二态 / ask_user 三态。
+ *  无 timeout 态:用户不回答就一直等,系统不替用户做决定。 */
+export interface ResumeRequest {
+  session_id: string;
+  tool_call_id: string;
+  kind: 'confirm' | 'ask_user';
+  approve?: boolean;              // confirm: true 执行 / false 拒绝
+  status?: 'answered' | 'declined' | 'cancelled';  // ask_user 三态
+  answer?: string;                // ask_user answered 用
+  model?: string;
+}
+
 /** 后端统一返回 envelope(见 common/response.py):{code, message, data},code=200 成功 */
 export interface Envelope<T> {
   code: number;

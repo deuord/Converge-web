@@ -37,6 +37,8 @@ export default function App() {
     taskEvents,
     sessions,
     historyLoading,
+    pendingBreakpoint,
+    respondToBreakpoint,
     send,
     retry,
     newSession,
@@ -48,6 +50,11 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('converge-theme', theme);
   }, [theme]);
+
+  // 出现待回答断点(confirm/ask_user)时自动展开右侧任务面板,否则用户看不到回答控件
+  useEffect(() => {
+    if (pendingBreakpoint) setRightOpen(true);
+  }, [pendingBreakpoint]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -155,6 +162,9 @@ export default function App() {
         open={rightOpen}
         width={rightWidth}
         events={taskEvents}
+        pending={pendingBreakpoint}
+        onRespond={(req) => void respondToBreakpoint(req)}
+        busy={streaming}
         onToggle={() => setRightOpen((v) => !v)}
       />
     </div>

@@ -531,3 +531,92 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ---- v2 断点回答控件(confirm 二态 / ask_user 三态) ---- */
+.taskCardPending {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn);
+}
+
+.bpControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.bpBtn,
+.bpBtnPrimary,
+.bpBtnDanger,
+.bpOption {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bpBtn:hover:not(:disabled),
+.bpOption:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.bpBtnPrimary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.bpBtnPrimary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.bpBtnDanger {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+.bpBtn:disabled,
+.bpBtnPrimary:disabled,
+.bpBtnDanger:disabled,
+.bpOption:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bpOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.bpOption {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.bpInputRow {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.bpInput {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.bpInput:focus {
+  outline: none;
+  border-color: var(--accent);
+}

@@ -5,6 +5,7 @@ import type {
   HealthData,
   HistoryMessage,
   PageData,
+  ResumeRequest,
   ServerEvent,
   SessionSummary,
 } from './types';
@@ -40,6 +41,35 @@ export async function streamChat(
     body: JSON.stringify({
       content: req.content,
       session_id: req.session_id ?? null,
+      model: req.model ?? null,
+    }),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  await readSSE(res, onEvent);
+}
+
+/**
+ * POST /api/v1/chat/resume:断点续跑(confirm 回答 / ask_user 回答)。
+ * 和 streamChat 一样是 SSE 流,事件回调契约相同;用户在任务面板点按钮后调用。
+ */
+export async function resumeChat(
+  req: ResumeRequest,
+  onEvent: (ev: ServerEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch('/api/v1/chat/resume', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      session_id: req.session_id,
+      tool_call_id: req.tool_call_id,
+      kind: req.kind,
+      approve: req.approve ?? false,
+      status: req.status ?? null,
+      answer: req.answer ?? null,
       model: req.model ?? null,
     }),
     signal,
