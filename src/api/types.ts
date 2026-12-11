@@ -45,7 +45,7 @@ export interface AskUserEvent {
   tool_call_id: string;
   question: string;
   options: string[] | null;
-  timeout_seconds: number;
+  // 无超时字段:用户不回答就一直等,系统不替用户做决定(可靠性原则)
 }
 
 export type ServerEvent =
