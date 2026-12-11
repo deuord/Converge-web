@@ -1,7 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from '../styles/app.module.css';
 import type { SessionSummary } from '../api/types';
 import { ChevronIcon, CloseIcon } from './icons';
+
+// 删除按钮进入"待确认"后多久自动复位(ms):避免一直挂着确认态误删别的
+export const CONFIRM_RESET_MS = 3000;
+
+/** 双击删除的状态机(纯函数,便于单测):
+ *  点的是当前待确认项 → 返回 { delete: true, confirm: null }(真删);
+ *  点的是别的项/无待确认 → 返回 { delete: false, confirm: 该项 }(进入待确认);
+ *  再点同一项以外的会换目标,不会误删。
+ */
+export function nextDeleteConfirm(
+  confirmId: string | null,
+  clickedId: string,
+): { delete: boolean; confirm: string | null } {
+  if (confirmId === clickedId) return { delete: true, confirm: null };
+  return { delete: false, confirm: clickedId };
+}
 
 interface Props {
   sessions: SessionSummary[];
@@ -24,8 +40,31 @@ function formatTime(iso: string): string {
 
 export function SessionPanel({ sessions, sessionId, loading, width, onSelect, onDelete, onNewSession }: Props) {
   const [recentOpen, setRecentOpen] = useState(true);
-  const handleDelete = (s: SessionSummary) => {
-    if (window.confirm(`确定删除会话「${s.title ?? '新对话'}」吗?`)) onDelete(s.session_id);
+  // 双击确认:第一次点删除按钮进入待确认态,再点一次才真删;3 秒无操作自动复位。
+  // 不用 window.confirm——会话多时弹窗很烦,但也不能一击就删(防误触)。
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearConfirm = () => {
+    if (resetTimer.current) clearTimeout(resetTimer.current);
+    resetTimer.current = null;
+    setConfirmId(null);
+  };
+  useEffect(() => () => {
+    if (resetTimer.current) clearTimeout(resetTimer.current);
+  }, []);
+
+  const handleDeleteClick = (s: SessionSummary) => {
+    const next = nextDeleteConfirm(confirmId, s.session_id);
+    clearConfirm();
+    if (next.delete) {
+      // 第二次点击(即双击):真正删除
+      onDelete(s.session_id);
+      return;
+    }
+    // 第一次点击:进入待确认态,启动自动复位
+    setConfirmId(next.confirm);
+    resetTimer.current = setTimeout(() => setConfirmId(null), CONFIRM_RESET_MS);
   };
 
   return (
@@ -58,18 +97,23 @@ export function SessionPanel({ sessions, sessionId, loading, width, onSelect, on
               >
                 <button
                   className={styles.sessionItemMain}
-                  onClick={() => onSelect(s.session_id)}
+                  onClick={() => { clearConfirm(); onSelect(s.session_id); }}
                   title={s.title ?? s.session_id}
                 >
                   <span className={styles.sessionItemTitle}>{s.title ?? '新对话'}</span>
                   <span className={styles.sessionItemTime}>{formatTime(s.updated_at)}</span>
                 </button>
                 <button
-                  className={styles.sessionDelete}
-                  aria-label={`删除会话 ${s.title ?? s.session_id}`}
-                  onClick={() => handleDelete(s)}
+                  className={`${styles.sessionDelete} ${confirmId === s.session_id ? styles.sessionDeleteConfirm : ''}`}
+                  aria-label={
+                    confirmId === s.session_id
+                      ? `再次点击确认删除 ${s.title ?? s.session_id}`
+                      : `删除会话 ${s.title ?? s.session_id}`
+                  }
+                  title={confirmId === s.session_id ? '再点一次确认删除' : '删除会话'}
+                  onClick={() => handleDeleteClick(s)}
                 >
-                  <CloseIcon />
+                  {confirmId === s.session_id ? <span className={styles.deleteConfirmText}>删除?</span> : <CloseIcon />}
                 </button>
               </div>
             ))

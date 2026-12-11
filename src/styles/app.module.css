@@ -203,6 +203,20 @@
   background: var(--danger-bg);
 }
 
+/* 双击删除:第一次点击进入待确认态,常显并标红,提示"再点一次" */
+.sessionDeleteConfirm,
+.sessionItem:hover .sessionDeleteConfirm {
+  opacity: 1;
+  color: var(--danger);
+  background: var(--danger-bg);
+  font-weight: 600;
+}
+
+.deleteConfirmText {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .panelHint {
   font-size: 12px;
   line-height: 1.6;
