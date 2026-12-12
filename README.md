@@ -20,7 +20,9 @@ npm install
 npm run dev
 ```
 
-打开 http://localhost:5173 。前端通过 Vite 代理把 `/api` 请求转发到后端 `http://localhost:8000`（配置在 `vite.config.ts`），所以浏览器里只访问 5173，不需要关心后端地址。
+打开 http://127.0.0.1:5173 。前端通过 Vite 代理把 `/api` 请求转发到后端 `http://127.0.0.1:8000`（配置在 `vite.config.ts`），所以浏览器里只访问 5173，不需要关心后端地址。
+
+> 代理目标必须写 `127.0.0.1` 而不是 `localhost`：本机 `localhost` 先解析到 IPv6 `::1`，而 `::1:8000` 被另一个 Caddy 占用（返回空 body），会让前端误报"后端不可达"；uvicorn 实际只监听 `127.0.0.1:8000`。
 
 > 本机若遇到 `.npm` 权限问题（`EACCES`/`EPERM`），执行 `sudo chown -R $(whoami) ~/.npm` 修复一次即可。
 
@@ -70,6 +72,25 @@ SSE 事件：首帧 `session`（带 session_id），随后 `chunk`（正文增�
 - **澄清提问**：点选建议选项、自由输入回答、跳过、取消任务
 
 回答通过 `POST /api/v1/chat/resume` 续跑，后续 `chunk` / `done` 追加到同一条气泡。**没有超时**：用户不回答就一直等，系统不替用户做决定（可靠性原则）。断线重连或切换会话时，若后端该会话有未答断点（会话列表的 `pending` 字段），前端会重建回答控件。
+
+## 对话流展示（对齐主流 agent 交互）
+
+工具调用采用 industry-standard 的 **disclosure（折叠条）** 模式（参考 [KendoReact LLM Kit ToolCall](https://www.telerik.com/kendo-react-ui/components/conversationalui/llm-kit/tool-call)、Cursor、Claude Code 的 transcript）：
+
+- **工具步骤默认折叠成一行**：`标记 + 动作 + 摘要`（如 `▸ R 读取 SessionPanel.tsx`），点击 `›` 展开参数与结果，不抢占对话流空间
+- **需要用户操作的才内联展开**：confirm 的同意/拒绝、ask_user 的选项与输入框直接在对话流里显示（对应 KendoReact 的 `awaitingApproval` 状态）
+- ask_user 里点"其他…"会聚焦自由输入框；选项按钮与输入区在同一张卡上，视觉统一
+- 右侧任务面板退化为纯事件流水记录，回答不再藏在里面
+
+样式参数取自本机 DSH 实际源码（`dsh-client-ui-chat` 的 `ContextInjectionRow.module.css` / `ReasoningRow.module.css` / `TurnProcessNodeView.module.css`）：行高 24px、摘要 13px 灰字、标题与摘要间 2px 圆点分隔符、展开体缩进 22px、代码 11px/16px 且高度 cap 141px、对话项间距约 8–12px。历史消息里的工具结果按 `tool_call_id` 回填到对应调用卡，不再单独成一条卡（对齐 DSH 一次工具调用 = 一行 disclosure 的做法）。
+
+此外移植了 [deepclear-ui](https://github.com/KUN-NNN/deepclear-ui)（本机 profile 已装 1.3.3，`client.js` + `docs/DESIGN.md`）的美化层到 `app.module.css` 末尾：阅读排版（`line-height:1.85` + `text-wrap:pretty`、标题 `letter-spacing:-0.015em` + `text-wrap:balance`）、引用块 accent 细线、行内 code 柔底、用户气泡鲸蓝柔光、品牌标题光晕、输入框毛玻璃 + 聚焦柔光环。全部映射到本项目 CSS 变量，深浅主题自动适配；只取纯样式，未引入插件的开关/SVG 点阵画布。
+
+新会话首页有完整的 **deepclear mascot**：点阵女孩肖像（`MascotCanvas` + `src/data/girlGrid.ts`，104×73 十六进制点阵数据直接取自 deepclear-ui 的 `GIRL_GRID` 常量，逐点独立闪烁 + 显现动画）+ `deepseek / harness` 点阵字（radial-gradient + `background-clip:text`）+ 点阵背景场（`DotField` canvas：栅格、呼吸、鼠标蓝色涟漪）。输入框底部常驻点阵带与点阵字（`HIGH`，effort badge，取自 deepclear 的同名实现）。
+
+**打字特效**（`CaretTrail`）：移植 deepclear-ui 的 `DcCaretTrail`——用隐藏镜像 div 测量 textarea 光标位置（textarea 的 Selection Range 测不到 rect），在光标同行走过的路径上印蓝色点阵、随时间淡出、裁剪在输入框内。真实打字时是跟着光标走的蓝色点迹；deepclear 原作主要面向 contenteditable，这里的镜像测量让它在 textarea 上也生效。全部尊重 `prefers-reduced-motion`。
+
+左下角有一个通用**设置入口**（齿轮图标），点开是按分组组织的设置面板。DeepClear 美化作为其中一个分组，提供 5 个开关（阅读排版 / 代码配色 / 毛玻璃输入框 / 聚焦光环 / 气泡柔光），SVG 胶囊开关仿 deepclear 的精确几何。设置存 localStorage（`converge:appearance`），通过 `<html>` 上的 `dc-off-*` class 即时开关效果，仿 deepclear 自己的机制。面板结构是通用的（`useAppearanceSettings` 的 `SettingGroup[]` + `SettingsPanel.extraGroups`），以后加其他设置分组直接往里扩。
 
 ## 说明
 

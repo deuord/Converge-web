@@ -36,7 +36,7 @@ export function MessageBubble({ message, onRetry }: Props) {
         {message.content ? (
           <ReactMarkdown components={{ code: Code }}>{message.content}</ReactMarkdown>
         ) : message.status === 'streaming' ? (
-          <span className={styles.typing}>正在输入…</span>
+          <span className={styles.typing}>正在思考…</span>
         ) : null}
       </div>
       {message.status === 'error' && (

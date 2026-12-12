@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from '../styles/app.module.css';
 import type { SessionSummary } from '../api/types';
 import { ChevronIcon, CloseIcon } from './icons';
@@ -28,6 +28,8 @@ interface Props {
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
   onNewSession: () => void;
+  /** 底部插槽:放设置入口等常驻控件 */
+  footer?: ReactNode;
 }
 
 /** updated_at → "MM-DD HH:mm";列表排序按更新时间降序,这里只管展示 */
@@ -38,7 +40,7 @@ function formatTime(iso: string): string {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function SessionPanel({ sessions, sessionId, loading, width, onSelect, onDelete, onNewSession }: Props) {
+export function SessionPanel({ sessions, sessionId, loading, width, onSelect, onDelete, onNewSession, footer }: Props) {
   const [recentOpen, setRecentOpen] = useState(true);
   // 双击确认:第一次点删除按钮进入待确认态,再点一次才真删;3 秒无操作自动复位。
   // 不用 window.confirm——会话多时弹窗很烦,但也不能一击就删(防误触)。
@@ -120,6 +122,7 @@ export function SessionPanel({ sessions, sessionId, loading, width, onSelect, on
           )}
         </div>
       )}
+      {footer && <div className={styles.sessionFooter}>{footer}</div>}
     </aside>
   );
 }

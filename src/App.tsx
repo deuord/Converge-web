@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchHealth } from './api/client';
+import { CaretTrail } from './components/CaretTrail';
 import { ChatStream } from './components/ChatStream';
 import { Composer } from './components/Composer';
 import { PanelLeftIcon, PanelRightIcon } from './components/icons';
 import { SessionPanel } from './components/SessionPanel';
+import { SettingsPanel } from './components/SettingsPanel';
 import { TaskDrawer } from './components/TaskDrawer';
 import { ThemeToggle, type Theme } from './components/ThemeToggle';
+import { useAppearanceSettings } from './hooks/useAppearanceSettings';
 import { useChatStream } from './hooks/useChatStream';
 import styles from './styles/app.module.css';
 
@@ -37,7 +40,6 @@ export default function App() {
     taskEvents,
     sessions,
     historyLoading,
-    pendingBreakpoint,
     respondToBreakpoint,
     send,
     retry,
@@ -45,16 +47,12 @@ export default function App() {
     selectSession,
     removeSession,
   } = useChatStream();
+  const appearance = useAppearanceSettings();
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('converge-theme', theme);
   }, [theme]);
-
-  // 出现待回答断点(confirm/ask_user)时自动展开右侧任务面板,否则用户看不到回答控件
-  useEffect(() => {
-    if (pendingBreakpoint) setRightOpen(true);
-  }, [pendingBreakpoint]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,6 +104,7 @@ export default function App() {
 
   return (
     <div className={styles.app}>
+      <CaretTrail />
       {leftOpen && (
         <>
           <SessionPanel
@@ -116,6 +115,13 @@ export default function App() {
             onSelect={selectSession}
             onDelete={removeSession}
             onNewSession={newSession}
+            footer={
+              <SettingsPanel
+                values={appearance.values}
+                onSet={appearance.set}
+                onReset={appearance.reset}
+              />
+            }
           />
           <div className={styles.resizer} onMouseDown={startResize('left')} />
         </>
@@ -148,7 +154,12 @@ export default function App() {
             后端不可达,请确认 Converge 服务已启动(localhost:8000)。界面仍可使用,发送消息会失败。
           </div>
         )}
-        <ChatStream messages={messages} onRetry={retry} />
+        <ChatStream
+          messages={messages}
+          onRetry={retry}
+          onRespond={(req) => void respondToBreakpoint(req)}
+          busy={streaming}
+        />
         <Composer
           onSend={(content) => send(content, model || undefined)}
           disabled={streaming}
@@ -162,9 +173,6 @@ export default function App() {
         open={rightOpen}
         width={rightWidth}
         events={taskEvents}
-        pending={pendingBreakpoint}
-        onRespond={(req) => void respondToBreakpoint(req)}
-        busy={streaming}
         onToggle={() => setRightOpen((v) => !v)}
       />
     </div>

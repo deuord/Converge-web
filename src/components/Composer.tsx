@@ -32,7 +32,10 @@ export function Composer({ onSend, disabled, models, model, onModelChange }: Pro
 
   return (
     <div className={styles.composer}>
-      <div className={styles.composerInner}>
+      <div className={styles.composerInner} data-composer-card data-typing={value.trim() ? 'true' : undefined}>
+        {/* deepclear 风格:打字时底部点阵带 + 点阵字,从中间向两侧展开 */}
+        <span className={styles.composerDotBand} aria-hidden="true" />
+        <span className={styles.composerDotWord} data-word="HIGH" aria-hidden="true" />
         <textarea
           ref={textareaRef}
           className={styles.textarea}

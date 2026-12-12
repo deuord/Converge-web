@@ -279,9 +279,10 @@
 
 /* 对话流 */
 .chatScroll {
+  position: relative;
   flex: 1;
   overflow-y: auto;
-  padding: 24px 0;
+  padding: 16px 0;
 }
 
 .chatInner {
@@ -290,7 +291,8 @@
   padding: 0 24px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  /* DSH 节奏:消息之间 12px,工具/断点这类流程行内部再紧凑 */
+  gap: 12px;
 }
 
 .empty {
@@ -552,77 +554,209 @@
   box-shadow: 0 0 0 1px var(--warn);
 }
 
-.bpControls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+/* ---- 工具步骤 = 可折叠行(对齐 DSH DisclosureRow):24px 行高,13px 摘要,2px 圆点 ---- */
+.toolStep {
+  /* 与正文气泡左缘对齐(正文在 Converge 标签下),不额外缩进太多 */
+  margin: 0 0 0 20px;
+  border-bottom: 0.5px solid var(--border);
+  font-size: 13px;
 }
 
+.toolStepToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: color 100ms ease;
+}
+
+.toolStepToggle:hover { color: var(--text); }
+
+/* 14px 标记 + 6px 间距 = DSH 的 22px 缩进基准 */
+.toolStepMark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.toolStepLabel { flex: none; color: inherit; }
+
+/* DSH 标志:标题与摘要之间的 2px 圆点分隔符 */
+.toolStepSep {
+  flex: none;
+  width: 2px;
+  height: 2px;
+  margin: 0 2px;
+  border-radius: 1px;
+  background: var(--text-muted);
+  opacity: 0.6;
+}
+
+.toolStepSummary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.toolStepChevron {
+  flex: none;
+  width: 14px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text-muted);
+  transition: transform 100ms ease;
+}
+
+.toolStepChevronOpen { transform: rotate(90deg); }
+
+.toolStepBody {
+  /* 与 DSH 一致:展开体缩进 22px,代码 11px/16px,cap 141px */
+  padding: 2px 0 8px 22px;
+}
+
+.toolStepParams { margin-top: 4px; }
+
+.toolStepSubLabel {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.toolStepParams pre,
+.toolStepResult {
+  margin: 2px 0 0;
+  padding: 8px 12px;
+  max-height: 141px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--bg-code);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+
+/* 不同工具用不同标记色,一眼区分动作类型 */
+.toolStep_read .toolStepMark { color: var(--accent); }
+.toolStep_write .toolStepMark { color: var(--warn); }
+.toolStep_cmd .toolStepMark { color: #a78bfa; }
+.toolStep_ask .toolStepMark { color: var(--warn); }
+
+/* ---- 对话流内联断点卡:confirm 二态 / ask_user 三态 ---- */
+/* 断点卡:轻量、紧凑,和工具折叠行同一套节奏(13px、细边框、20px 缩进) */
+.bpCard {
+  margin: 0 0 0 20px;
+  padding: 6px 0 8px;
+  border-top: 0.5px solid var(--border);
+  font-size: 13px;
+}
+
+.bpCardResolved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 20px;
+  padding: 2px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.bpCardIcon { color: var(--accent); font-weight: 700; }
+
+.bpCardHead {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.bpCardTag {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.bpCardCmd,
+.bpCardQuestion {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.bpCardQuestion { font-family: inherit; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.bpCardHint { font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
+
+/* 所有按钮同一套基准,只改配色,保证风格统一 */
 .bpBtn,
 .bpBtnPrimary,
-.bpBtnDanger,
-.bpOption {
-  padding: 5px 10px;
+.bpBtnMinor,
+.bpBtnMinorDanger,
+.bpOption,
+.bpOptionOther {
+  padding: 3px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: 6px;
+  background: var(--bg-input);
   color: var(--text);
   font-size: 12px;
+  line-height: 20px;
   cursor: pointer;
+  transition: background 100ms ease;
 }
 
 .bpBtn:hover:not(:disabled),
-.bpOption:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
+.bpOption:hover:not(:disabled),
+.bpOptionOther:hover:not(:disabled),
+.bpBtnMinor:hover:not(:disabled) { background: var(--bg-hover); }
 
-.bpBtnPrimary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
+.bpBtnPrimary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bpBtnPrimary:hover:not(:disabled) { background: var(--accent-hover); }
 
-.bpBtnPrimary:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-
-.bpBtnDanger {
-  color: var(--danger);
-  background: var(--danger-bg);
-  border-color: var(--danger);
-}
+.bpOption { background: var(--accent-soft); border-color: var(--accent); }
+.bpOptionOther { border-style: dashed; color: var(--accent); }
+.bpBtnMinorDanger { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
 
 .bpBtn:disabled,
 .bpBtnPrimary:disabled,
-.bpBtnDanger:disabled,
-.bpOption:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+.bpBtnMinor:disabled,
+.bpBtnMinorDanger:disabled,
+.bpOption:disabled,
+.bpOptionOther:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.bpOptions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 6px;
-}
+.bpActions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.bpActionsMinor { display: flex; gap: 6px; margin-top: 8px; }
 
-.bpOption {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-
-.bpInputRow {
-  display: flex;
-  gap: 6px;
-  width: 100%;
-}
+.bpInputRow { display: flex; gap: 6px; width: 100%; }
 
 .bpInput {
   flex: 1;
   min-width: 0;
-  padding: 5px 8px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-input);
@@ -630,7 +764,374 @@
   font-size: 12px;
 }
 
-.bpInput:focus {
-  outline: none;
-  border-color: var(--accent);
+.bpInput:focus { outline: none; border-color: var(--accent); }
+
+/* 旧的 bpDanger/bpControls/bpOptions 已不再使用,保留 bpDanger 兼容引入方 */
+.bpBtnDanger { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+
+/* ============================================================
+   deepclear 美化层 — 移植自 deepclear-ui@1.3.3 (client.js / DESIGN.md)
+   只取与宿主无关的纯样式:阅读排版 / 引用 / 行内 code / 气泡柔光 /
+   毛玻璃输入框 / 品牌光晕。全部映射到本项目变量,深浅主题自动适配。
+   ============================================================ */
+:root {
+  --dc-accent: var(--accent);
+  --dc-focus-ink: 124, 128, 136;
+}
+[data-theme='dark'] { --dc-focus-ink: 224, 226, 232; }
+
+/* 阅读排版:quiet reading */
+.markdown p,
+.markdown li { line-height: 1.85; text-wrap: pretty; }
+.markdown :is(h1, h2, h3, h4) {
+  color: var(--text);
+  letter-spacing: -0.015em;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.markdown :is(h2, h3) { padding-block-start: 0.25em; }
+.markdown blockquote {
+  border-inline-start: 2px solid color-mix(in srgb, var(--dc-accent) 38%, transparent);
+  padding-inline-start: 1em;
+  color: var(--text-muted);
+}
+.markdown :not(pre) > code {
+  color: var(--dc-accent);
+  background: var(--bg-hover);
+  border-radius: 4px;
+  padding: 0.12em 0.35em;
+}
+.markdown pre { font-variant-ligatures: none; tab-size: 2; }
+
+/* 用户气泡:鲸蓝 hairline ring + 两层柔光 */
+.bubbleUser {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--dc-accent) 52%, transparent),
+    0 0 14px 1px color-mix(in srgb, var(--dc-accent) 22%, transparent),
+    0 0 38px 8px color-mix(in srgb, var(--dc-accent) 10%, transparent);
+}
+
+/* 品牌标题柔光 */
+.brandTitle {
+  text-shadow:
+    0 0 1px color-mix(in srgb, var(--dc-accent) 42%, transparent),
+    0 0 9px color-mix(in srgb, var(--dc-accent) 34%, transparent),
+    0 0 22px color-mix(in srgb, var(--dc-accent) 18%, transparent);
+}
+
+/* 毛玻璃输入框 + 聚焦柔光环 */
+.composerInner {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--text) 7%, transparent),
+      color-mix(in srgb, var(--text) 2%, transparent) 42%,
+      transparent
+    ),
+    color-mix(in srgb, var(--bg-input) 72%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--dc-focus-ink), 0),
+    0 0 0 0 rgba(var(--dc-focus-ink), 0),
+    0 0 12px 0 rgba(var(--dc-focus-ink), 0);
+  transition: box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.composerInner:focus-within {
+  box-shadow:
+    inset 0 0 0 1.2px rgba(var(--dc-focus-ink), 0.92),
+    0 0 0 3px rgba(var(--dc-focus-ink), 0.12),
+    0 0 14px 1px rgba(var(--dc-focus-ink), 0.22),
+    0 0 40px 6px rgba(var(--dc-focus-ink), 0.1);
+}
+
+/* 工具标记与断点标签:accent 柔光,呼应品牌 */
+.toolStepMark,
+.bpCardTag { text-shadow: 0 0 8px color-mix(in srgb, var(--dc-accent) 30%, transparent); }
+
+/* ---- 左下角通用设置入口 + 弹出面板 ---- */
+.sessionFooter {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--border);
+}
+
+.settingsRoot { position: relative; }
+
+.settingsTrigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.settingsTrigger:hover { background: var(--bg-hover); color: var(--text); }
+
+.settingsSheet {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: 300px;
+  max-height: 70vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-panel);
+  z-index: 20;
+}
+
+.settingsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settingsBody { padding: 10px 14px 14px; }
+.settingsHint { margin: 0 0 8px; font-size: 11px; color: var(--text-muted); }
+
+.settingsGroup { margin-top: 10px; }
+.settingsGroupTitle {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.settingsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+}
+.settingsText { display: flex; flex-direction: column; min-width: 0; }
+.settingsLabel { font-size: 13px; color: var(--text); }
+.settingsDesc { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+
+.dcSwitch {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.dcSwitch svg rect,
+.dcSwitch svg circle { transition: fill 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.dcSwitch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.settingsReset {
+  width: 100%;
+  margin-top: 12px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.settingsReset:hover { background: var(--bg-hover); color: var(--text); }
+
+/* ---- 外观开关关闭态:root 挂 dc-off-* class 时把对应效果还原 ---- */
+:global(html.dc-off-reading) .markdown p,
+:global(html.dc-off-reading) .markdown li { line-height: 1.7; text-wrap: wrap; }
+:global(html.dc-off-reading) .markdown :is(h1, h2, h3, h4) {
+  color: inherit; letter-spacing: normal; line-height: 1.45; text-wrap: wrap;
+}
+
+:global(html.dc-off-code) .markdown :not(pre) > code {
+  color: inherit; background: transparent; padding: 0;
+}
+:global(html.dc-off-code) .markdown pre { font-variant-ligatures: normal; tab-size: 4; }
+
+:global(html.dc-off-glass) .composerInner {
+  background: var(--bg-input);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:global(html.dc-off-focusring) .composerInner,
+:global(html.dc-off-focusring) .composerInner:focus-within {
+  box-shadow: none;
+  transition: none;
+}
+
+:global(html.dc-off-bubbleglow) .bubbleUser { box-shadow: none; }
+
+:global(html.dc-off-reading) .markdown blockquote {
+  border-inline-start-color: var(--border);
+  padding-inline-start: 1em;
+  color: var(--text-muted);
+}
+:global(html.dc-off-reading) .toolStepMark,
+:global(html.dc-off-reading) .bpCardTag { text-shadow: none; }
+
+/* ---- 新会话点阵背景(deepclear 首页招牌) ---- */
+.empty { position: relative; overflow: hidden; }
+.emptyDotField {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+  z-index: 0;
+}
+.emptyContent { position: relative; z-index: 1; }
+
+/* 点阵字:用 radial-gradient 当文字填充,background-clip:text 形成点阵字 */
+.dotTitle {
+  position: relative;
+  display: inline-block;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  color: transparent;
+  background-image: radial-gradient(circle at 1px 1px, var(--text) 0.95px, transparent 1.15px);
+  background-size: 4px 4px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 25%, transparent));
+}
+
+/* ---- 打字点阵特效(deepclear effort badge) ---- */
+.composerDotBand {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 2px;
+  height: 36px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 10px;
+  background-image:
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 22%, transparent), transparent),
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 30%, transparent) 0.9px, transparent 1.15px);
+  background-size: 0% 100%, 4px 4px;
+  background-repeat: no-repeat, repeat;
+  background-position: 50% 50%, 0 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 26%, #000 74%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 26%, #000 74%, transparent);
+  transition: opacity 240ms ease;
+}
+.composerDotWord {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 36px;
+  z-index: 1;
+  pointer-events: none;
+  text-align: center;
+  font: italic 800 26px/36px system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  color: transparent;
+  background-image: radial-gradient(circle at 1px 1px, var(--accent) 0.95px, transparent 1.15px);
+  background-size: 3px 3px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent));
+  transition: opacity 240ms ease;
+}
+.composerDotWord::after { content: attr(data-word); }
+
+/* effort badge 常驻(像 DSH:它是推理等级指示,不是打字才出现) */
+.composerDotBand {
+  opacity: 0.28;
+  animation: dc-band-spread 2.4s ease-out infinite;
+}
+.composerDotWord {
+  opacity: 0.5;
+  animation: dc-word-in 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+/* 打字时加强:点阵带更亮、点阵字更清晰(叠加光标拖尾 canvas) */
+.composerInner[data-typing='true'] .composerDotBand { opacity: 0.42; }
+.composerInner[data-typing='true'] .composerDotWord { opacity: 0.65; }
+@keyframes dc-band-spread {
+  0% { background-size: 8% 100%, 4px 4px; background-position: 50% 50%, 0 0; }
+  100% { background-size: 8% 100%, 4px 4px; background-position: 0% 50%, 0 0; }
+}
+@keyframes dc-word-in { from { opacity: 0; } to { opacity: 0.55; } }
+
+/* 输入内容必须在点阵特效之上,否则点阵字会盖住光标和文字 */
+.composerInner .textarea,
+.composerInner .composerBar { position: relative; z-index: 2; }
+
+/* ---- 首页肖像点阵 + 点阵字标题(deepclear mascot) ---- */
+.mascotWrap {
+  position: absolute;
+  /* 整组相对主区居中:左右各留 4%,垂直从顶到输入框上方 */
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  width: 88%;
+  height: 72%;
+  pointer-events: none;
+  z-index: 0;
+}
+.mascotText {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-items: flex-start;
+  /* 两行字占约 58% 宽,字号随容器宽缩放 */
+  font: 800 italic clamp(40px, 6.2vw, 104px)/1.02 "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+.mascotCanvas {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  /* 肖像占约 38% 宽,与文字组紧挨、同高 */
+  width: 38%;
+  height: 100%;
+  display: block;
+}
+.mascotLine {
+  color: transparent;
+  background-image: radial-gradient(circle at 1px 1px, var(--text) 0.95px, transparent 1.15px);
+  background-size: 4px 4px;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.mascotLineAccent {
+  background-image: radial-gradient(circle at 1px 1px, var(--accent) 0.95px, transparent 1.15px);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 40%, transparent));
+}
+.emptyContent {
+  position: relative;
+  z-index: 1;
+  margin-top: min(46vh, 380px);
+}
+
+/* 光标点阵拖尾:全屏 overlay,只在打字时出现,events 穿透 */
+.caretTrail {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 2147483000;
 }

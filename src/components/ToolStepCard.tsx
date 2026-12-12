@@ -1,0 +1,79 @@
+import { useState } from 'react';
+import type { ChatMessage } from '../hooks/useChatStream';
+import styles from '../styles/app.module.css';
+
+interface Props {
+  message: ChatMessage;
+}
+
+/** 工具名 → 中文动作 + 标记,让折叠条一眼看出 AI 在做什么 */
+export function toolMeta(name: string): { label: string; mark: string; kind: string } {
+  switch (name) {
+    case 'read_file': return { label: '读取', mark: 'R', kind: 'read' };
+    case 'write_file': return { label: '写入', mark: 'W', kind: 'write' };
+    case 'edit_file': return { label: '编辑', mark: 'E', kind: 'write' };
+    case 'list_dir': return { label: '查看目录', mark: 'D', kind: 'read' };
+    case 'list_recent_files': return { label: '最近访问', mark: 'L', kind: 'read' };
+    case 'run_command': return { label: '执行命令', mark: '$', kind: 'cmd' };
+    case 'ask_user': return { label: '向你提问', mark: '?', kind: 'ask' };
+    case '工具结果': return { label: '工具结果', mark: '✓', kind: 'result' };
+    default: return { label: name, mark: '•', kind: 'other' };
+  }
+}
+
+/** 折叠条上那一行摘要:挑最有辨识度的字段(路径/命令/问题) */
+export function argSummary(name: string, args?: Record<string, unknown>): string {
+  if (!args) return '';
+  if (name === 'run_command') return String(args.cmd ?? '');
+  if (name === 'read_file' || name === 'write_file' || name === 'edit_file' || name === 'list_dir') {
+    return String(args.path ?? '');
+  }
+  if (name === 'ask_user') return String(args.question ?? '');
+  const keys = Object.keys(args);
+  return keys.length ? `${keys[0]}=${String(args[keys[0]])}` : '';
+}
+
+/**
+ * 工具步骤 = 可折叠条(业界 disclosure 模式):
+ * 默认只占一行摘要,点击展开看参数与结果。不抢占对话流空间。
+ */
+export function ToolStepCard({ message }: Props) {
+  const meta = toolMeta(message.toolName ?? '工具');
+  const summary = argSummary(message.toolName ?? '', message.toolArgs);
+  const result = message.content?.trim();
+  const hasArgs = !!message.toolArgs && Object.keys(message.toolArgs).length > 0;
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className={`${styles.toolStep} ${styles[`toolStep_${meta.kind}`] ?? ''} ${open ? styles.toolStepOpen : ''}`}>
+      <button
+        type="button"
+        className={styles.toolStepToggle}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        title={open ? '收起工具详情' : '展开工具详情'}
+      >
+        <span className={styles.toolStepMark}>{meta.mark}</span>
+        <span className={styles.toolStepLabel}>{meta.label}</span>
+        {summary && <><span className={styles.toolStepSep} aria-hidden /> <code className={styles.toolStepSummary}>{summary}</code></>}
+        <span className={`${styles.toolStepChevron} ${open ? styles.toolStepChevronOpen : ''}`}>›</span>
+      </button>
+      {open && (hasArgs || result) && (
+        <div className={styles.toolStepBody}>
+          {hasArgs && (
+            <div className={styles.toolStepParams}>
+              <span className={styles.toolStepSubLabel}>参数</span>
+              <pre>{JSON.stringify(message.toolArgs, null, 2)}</pre>
+            </div>
+          )}
+          {result && (
+            <div className={styles.toolStepParams}>
+              <span className={styles.toolStepSubLabel}>结果</span>
+              <pre className={styles.toolStepResult}>{result}</pre>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
