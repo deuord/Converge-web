@@ -47,6 +47,15 @@ export function SendIcon() {
   );
 }
 
+/** 停止生成:实心圆角方块(生成中点它 = 用户取消,是三条终止条件之一) */
+export function StopIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function ShieldIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none">

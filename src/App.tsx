@@ -46,6 +46,7 @@ export default function App() {
     respondToBreakpoint,
     send,
     retry,
+    stop,
     newSession,
     selectSession,
     removeSession,
@@ -172,6 +173,8 @@ export default function App() {
           usage={usage}
           permission={permission}
           onPermissionChange={setPermission}
+          streaming={streaming}
+          onStop={stop}
         />
       </main>
       {rightOpen && <div className={styles.resizer} onMouseDown={startResize('right')} />}

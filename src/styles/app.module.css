@@ -569,6 +569,16 @@
   cursor: default;
 }
 
+/* 生成中的停止键:用危险色,和「发送」视觉上分开,避免误以为还能发 */
+.stopBtn {
+  background: var(--danger);
+}
+
+.stopBtn:hover:not(:disabled) {
+  background: var(--danger);
+  opacity: 0.85;
+}
+
 /* 右侧任务抽屉:悬浮卡片贴右边缘,开合由顶栏右上按钮控制,宽度可拖拽(inline style 覆盖) */
 .drawerPanel {
   flex-shrink: 0;

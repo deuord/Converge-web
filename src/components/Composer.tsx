@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { PermissionMode, SessionUsage } from '../api/types';
 import styles from '../styles/app.module.css';
-import { SendIcon } from './icons';
+import { SendIcon, StopIcon } from './icons';
 import { ModelSelect } from './ModelSelect';
 import { PermissionSelect } from './PermissionSelect';
 import { UsageBar } from './UsageBar';
@@ -17,10 +17,14 @@ interface Props {
   /** 权限档位:决定 agent 能读写哪里、命令要不要弹确认 */
   permission: PermissionMode;
   onPermissionChange: (mode: PermissionMode) => void;
+  /** 正在生成:发送键变成停止键(不提供取消就只能关页面) */
+  streaming: boolean;
+  onStop: () => void;
 }
 
 export function Composer({
   onSend, disabled, models, model, onModelChange, usage, permission, onPermissionChange,
+  streaming, onStop,
 }: Props) {
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -62,9 +66,21 @@ export function Composer({
             disabled={disabled}
           />
           <ModelSelect models={models} value={model} onChange={onModelChange} />
-          <button className={styles.sendBtn} title="发送" disabled={disabled} onClick={submit}>
-            <SendIcon />
-          </button>
+          {streaming ? (
+            // 生成中:同一个位置换成停止键。点它 → abort SSE 连接,后端断流后
+            // finally 会给未执行的 tool_call 补占位,历史不会半配。
+            <button
+              className={`${styles.sendBtn} ${styles.stopBtn}`}
+              title="停止生成"
+              onClick={onStop}
+            >
+              <StopIcon />
+            </button>
+          ) : (
+            <button className={styles.sendBtn} title="发送" disabled={disabled} onClick={submit}>
+              <SendIcon />
+            </button>
+          )}
         </div>
       </div>
       <UsageBar usage={usage} />

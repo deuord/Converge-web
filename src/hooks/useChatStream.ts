@@ -216,7 +216,12 @@ export function useChatStream() {
           m.id === assistantId && m.status === 'streaming' && !pendingRef.current
             ? { ...m, status: 'done' } : m));
       } catch (err) {
-        if (!controller.signal.aborted) {
+        if (controller.signal.aborted) {
+          // 用户点了「停止」:这不是网络错误,但气泡必须从 streaming 收尾,
+          // 否则那个「生成中」的呼吸动画会一直转下去。
+          // 后端在断流后会给未执行的 tool_call 补占位,下次读历史即对齐。
+          patchAssistant((m) => ({ ...m, status: 'done' }));
+        } else {
           const message = err instanceof Error ? err.message : String(err);
           patchAssistant((m) => ({ ...m, status: 'error', errorMessage: `网络错误: ${message}` }));
         }
@@ -300,6 +305,15 @@ export function useChatStream() {
     void startStream(lastReq.content, lastReq.model, lastReq.permission);
   }, [streaming, startStream]);
 
+  /**
+   * 用户取消 = 三条终止条件之一(其余两条:模型不再请求工具、连续失败)。
+   * 只掐 SSE 连接:后端生成器被 aclose 后走 finally,给未执行的 tool_call 补占位,
+   * 已落库的回答/工具结果都保留,所以「停止」不会把半截历史写坏。
+   */
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
   const resetLocal = useCallback(() => {
     abortRef.current?.abort();
     setMessages([]);
@@ -361,6 +375,6 @@ export function useChatStream() {
     messages, sessionId, streaming, taskEvents, sessions, historyLoading, usage,
     permission, setPermission,
     pendingBreakpoint, respondToBreakpoint,
-    send, retry, newSession, selectSession, removeSession,
+    send, retry, stop, newSession, selectSession, removeSession,
   };
 }
