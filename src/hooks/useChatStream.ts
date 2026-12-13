@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   deleteSession, fetchSessionUsage, listMessages, listSessions, resumeChat, streamChat,
+  setSessionPermission as patchSessionPermission,
 } from '../api/client';
 import type {
   AskUserEvent,
   ConfirmRequestEvent,
   HistoryMessage,
+  PermissionMode,
   ResumeRequest,
   ServerEvent,
   SessionSummary,
@@ -98,6 +100,8 @@ export function useChatStream() {
   const [historyLoading, setHistoryLoading] = useState(false);
   // 输入框下方状态条:本会话累计用量(轮次/步数/token/缓存命中/上下文占用)
   const [usage, setUsage] = useState<SessionUsage | null>(null);
+  // 权限档位:会话级设置,新会话默认「工作区可写」
+  const [permission, setPermissionState] = useState<PermissionMode>('workspace');
   // 当前待回答断点(与对话流里最后一张未 resolved 的 breakpoint 卡对应)
   const [pendingBreakpoint, setPendingBreakpoint] = useState<Breakpoint | null>(null);
   const pendingRef = useRef<Breakpoint | null>(null);
@@ -107,17 +111,36 @@ export function useChatStream() {
   }, []);
   const abortRef = useRef<AbortController | null>(null);
   const idRef = useRef(0);
-  const lastReqRef = useRef<{ content: string; model?: string } | null>(null);
+  const lastReqRef = useRef<{ content: string; model?: string; permission: PermissionMode } | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   useEffect(() => { sessionIdRef.current = sessionId; }, [sessionId]);
 
   const nextId = () => `m${++idRef.current}`;
+
 
   const refreshSessions = useCallback(async () => {
     try { setSessions(await listSessions()); }
     catch (err) { console.warn('listSessions failed:', err); }
   }, []);
   useEffect(() => { void refreshSessions(); }, [refreshSessions]);
+
+  /** 切权限档位:先本地生效(下拉立刻变),再 PATCH 落库。
+   *  还没有会话时不发请求——档位会随第一次 chat 请求带过去,由后端建会话时写入。 */
+  const setPermission = useCallback((mode: PermissionMode) => {
+    setPermissionState(mode);
+    const sid = sessionIdRef.current;
+    setSessions((prev) =>
+      prev.map((s) => (s.session_id === sid ? { ...s, permission_mode: mode } : s)));
+    if (!sid) return;
+    patchSessionPermission(sid, mode)
+      .then((row) =>
+        setSessions((prev) => prev.map((s) => (s.session_id === row.session_id ? row : s))))
+      .catch((err) => {
+        // 落库失败不阻断对话:下一次 chat 请求还会带上档位,这里只把列表拉回真实状态
+        console.warn('setSessionPermission failed:', err);
+        void refreshSessions();
+      });
+  }, [refreshSessions]);
 
   /** 拉一次会话用量;切会话/流结束时调用。迟到的响应按 sessionId 丢弃,防止串号 */
   const loadUsage = useCallback(async (sid: string) => {
@@ -208,7 +231,7 @@ export function useChatStream() {
   );
 
   const startStream = useCallback(
-    async (content: string, model?: string) => {
+    async (content: string, model: string | undefined, permission: PermissionMode) => {
       const controller = new AbortController();
       abortRef.current = controller;
       setStreaming(true);
@@ -220,7 +243,10 @@ export function useChatStream() {
       ]);
       await consumeStream(
         (onEvent, signal) => streamChat(
-          { content, session_id: sessionId ?? undefined, model }, onEvent, signal),
+          { content, session_id: sessionId ?? undefined, model, permission_mode: permission },
+          onEvent,
+          signal,
+        ),
         assistantId, controller,
       );
     },
@@ -255,12 +281,12 @@ export function useChatStream() {
     [consumeStream, setBreakpoint],
   );
 
-  const send = useCallback((content: string, model?: string) => {
+  const send = useCallback((content: string, model?: string, mode: PermissionMode = 'workspace') => {
     const text = content.trim();
     if (!text || streaming) return;
-    lastReqRef.current = { content: text, model };
+    lastReqRef.current = { content: text, model, permission: mode };
     setMessages((prev) => [...prev, { id: nextId(), role: 'user', content: text, status: 'done' }]);
-    void startStream(text, model);
+    void startStream(text, model, mode);
   }, [streaming, startStream]);
 
   const retry = useCallback(() => {
@@ -271,7 +297,7 @@ export function useChatStream() {
       while (next.length > 0 && next[next.length - 1].status === 'error') next.pop();
       return next;
     });
-    void startStream(lastReq.content, lastReq.model);
+    void startStream(lastReq.content, lastReq.model, lastReq.permission);
   }, [streaming, startStream]);
 
   const resetLocal = useCallback(() => {
@@ -283,6 +309,7 @@ export function useChatStream() {
     setStreaming(false);
     setHistoryLoading(false);
     setUsage(null);
+    setPermissionState('workspace'); // 新对话回到默认档,不继承上一个会话
   }, [setBreakpoint]);
 
   const newSession = useCallback(() => resetLocal(), [resetLocal]);
@@ -302,6 +329,8 @@ export function useChatStream() {
     setTaskEvents([]);
     setSessionId(id);
     setUsage(null); // 先清掉上一个会话的数字,别让新会话顶着旧账
+    // 先按列表里已知的档位切(避免请求回来前下拉显示错档),列表没刷新到就用默认
+    setPermissionState(sessions.find((s) => s.session_id === id)?.permission_mode ?? 'workspace');
     setHistoryLoading(true);
     void loadUsage(id);
     listMessages(id)
@@ -330,6 +359,7 @@ export function useChatStream() {
 
   return {
     messages, sessionId, streaming, taskEvents, sessions, historyLoading, usage,
+    permission, setPermission,
     pendingBreakpoint, respondToBreakpoint,
     send, retry, newSession, selectSession, removeSession,
   };

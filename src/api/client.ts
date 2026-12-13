@@ -5,6 +5,7 @@ import type {
   HealthData,
   HistoryMessage,
   PageData,
+  PermissionMode,
   ResumeRequest,
   ServerEvent,
   SessionSummary,
@@ -43,6 +44,7 @@ export async function streamChat(
       content: req.content,
       session_id: req.session_id ?? null,
       model: req.model ?? null,
+      permission_mode: req.permission_mode ?? null,
     }),
     signal,
   });
@@ -122,6 +124,21 @@ export async function listMessages(sessionId: string, signal?: AbortSignal): Pro
 /** GET /api/v1/sessions/{id}/usage:会话累计用量(轮次/步数/token/缓存命中/上下文占用) */
 export function fetchSessionUsage(sessionId: string, signal?: AbortSignal): Promise<SessionUsage> {
   return fetchEnvelope<SessionUsage>(`/api/v1/sessions/${sessionId}/usage`, { signal });
+}
+
+/** PATCH /api/v1/sessions/{id}/permission:切会话权限档位,返回更新后的会话。
+ *  落库是会话级的(同一用户两个会话可以一个只读一个完全权限)。 */
+export function setSessionPermission(
+  sessionId: string,
+  mode: PermissionMode,
+  signal?: AbortSignal,
+): Promise<SessionSummary> {
+  return fetchEnvelope<SessionSummary>(`/api/v1/sessions/${sessionId}/permission`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode }),
+    signal,
+  });
 }
 
 /** DELETE /api/v1/sessions/{id}:软删会话;不存在/重复删由后端抛 404 */

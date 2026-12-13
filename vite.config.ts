@@ -12,6 +12,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    // .tsx 单独列出:组件渲染用例要写 JSX,esbuild 只对 .tsx 开 JSX 语法
+    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
   },
 });

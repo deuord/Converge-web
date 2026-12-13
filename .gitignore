@@ -1,4 +1,6 @@
 node_modules/
 dist/
+# vite build 的临时目录(TEMP 不可写时指到这里)
+.tmp/
 .DS_Store
 *.local

@@ -60,10 +60,16 @@ export type ServerEvent =
 /** 工具类任务事件,收进右侧任务抽屉展示 */
 export type TaskEvent = ToolCallEvent | ConfirmRequestEvent | AskUserEvent;
 
+/** 权限模式:四档互斥,对应后端 common/permission.py 的 PermissionMode。
+ *  默认 workspace —— 能用但不失控;full 才放行工作区外路径。 */
+export type PermissionMode = 'readonly' | 'workspace' | 'auto' | 'full';
+
 export interface ChatRequest {
   content: string;
   session_id?: string;
   model?: string;
+  /** 切档位;不传 = 不改会话当前设置(下次复用库里存的) */
+  permission_mode?: PermissionMode;
 }
 
 /** 断点续跑请求(后端 ResumeRequest):confirm 二态 / ask_user 三态。
@@ -125,9 +131,19 @@ export interface SessionSummary {
   title: string | null;
   /** 回合断点,v1 不用 */
   pending: Record<string, unknown> | null;
+  /** 本会话当前权限档位(切换会话时下拉要跟着变) */
+  permission_mode: PermissionMode;
   created_at: string;
   updated_at: string;
 }
+
+/** 权限下拉的四档;顺序 = 从最保守到最放开 */
+export const PERMISSION_OPTIONS: { value: PermissionMode; label: string }[] = [
+  { value: 'readonly', label: '仅可查看' },
+  { value: 'workspace', label: '工作区内修改' },
+  { value: 'auto', label: '自主审查' },
+  { value: 'full', label: '完全权限' },
+];
 
 /** GET /api/v1/sessions/{id}/messages 列表项(后端 router/schema.py 的 MessageOut) */
 export interface HistoryMessage {

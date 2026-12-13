@@ -1,8 +1,9 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import type { SessionUsage } from '../api/types';
+import type { PermissionMode, SessionUsage } from '../api/types';
 import styles from '../styles/app.module.css';
 import { SendIcon } from './icons';
 import { ModelSelect } from './ModelSelect';
+import { PermissionSelect } from './PermissionSelect';
 import { UsageBar } from './UsageBar';
 
 interface Props {
@@ -13,9 +14,14 @@ interface Props {
   onModelChange: (m: string) => void;
   /** 本会话累计用量;null = 还没聊过,状态条不占位 */
   usage: SessionUsage | null;
+  /** 权限档位:决定 agent 能读写哪里、命令要不要弹确认 */
+  permission: PermissionMode;
+  onPermissionChange: (mode: PermissionMode) => void;
 }
 
-export function Composer({ onSend, disabled, models, model, onModelChange, usage }: Props) {
+export function Composer({
+  onSend, disabled, models, model, onModelChange, usage, permission, onPermissionChange,
+}: Props) {
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -50,6 +56,11 @@ export function Composer({ onSend, disabled, models, model, onModelChange, usage
           onKeyDown={onKeyDown}
         />
         <div className={styles.composerBar}>
+          <PermissionSelect
+            value={permission}
+            onChange={onPermissionChange}
+            disabled={disabled}
+          />
           <ModelSelect models={models} value={model} onChange={onModelChange} />
           <button className={styles.sendBtn} title="发送" disabled={disabled} onClick={submit}>
             <SendIcon />

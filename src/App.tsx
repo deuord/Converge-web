@@ -41,6 +41,8 @@ export default function App() {
     sessions,
     historyLoading,
     usage,
+    permission,
+    setPermission,
     respondToBreakpoint,
     send,
     retry,
@@ -162,12 +164,14 @@ export default function App() {
           busy={streaming}
         />
         <Composer
-          onSend={(content) => send(content, model || undefined)}
+          onSend={(content) => send(content, model || undefined, permission)}
           disabled={streaming}
           models={models}
           model={model}
           onModelChange={setModel}
           usage={usage}
+          permission={permission}
+          onPermissionChange={setPermission}
         />
       </main>
       {rightOpen && <div className={styles.resizer} onMouseDown={startResize('right')} />}

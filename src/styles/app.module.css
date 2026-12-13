@@ -268,6 +268,38 @@
   color: var(--text);
 }
 
+/* 权限档位下拉:输入框底栏左侧,盾牌 + 文字,和模型选择同一视觉语言 */
+.permissionWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  color: var(--text-muted);
+}
+
+.permissionWrap:hover {
+  color: var(--text);
+}
+
+/* 完全权限给警示色:最容易写坏东西的一档,视觉上就别和默认档一样 */
+.permissionWrap[data-mode='full'] {
+  color: var(--danger);
+}
+
+.permissionSelect {
+  padding: 6px 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+.permissionSelect:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .banner {
   padding: 8px 16px;
   margin: 0 12px;
