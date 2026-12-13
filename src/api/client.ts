@@ -8,6 +8,7 @@ import type {
   ResumeRequest,
   ServerEvent,
   SessionSummary,
+  SessionUsage,
 } from './types';
 
 async function readSSE(res: Response, onEvent: (ev: ServerEvent) => void): Promise<void> {
@@ -116,6 +117,11 @@ export async function listMessages(sessionId: string, signal?: AbortSignal): Pro
     all.push(...data.items);
     if (all.length >= data.total) return all;
   }
+}
+
+/** GET /api/v1/sessions/{id}/usage:会话累计用量(轮次/步数/token/缓存命中/上下文占用) */
+export function fetchSessionUsage(sessionId: string, signal?: AbortSignal): Promise<SessionUsage> {
+  return fetchEnvelope<SessionUsage>(`/api/v1/sessions/${sessionId}/usage`, { signal });
 }
 
 /** DELETE /api/v1/sessions/{id}:软删会话;不存在/重复删由后端抛 404 */

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { deleteSession, listMessages, listSessions, resumeChat, streamChat } from '../api/client';
+import {
+  deleteSession, fetchSessionUsage, listMessages, listSessions, resumeChat, streamChat,
+} from '../api/client';
 import type {
   AskUserEvent,
   ConfirmRequestEvent,
@@ -7,6 +9,7 @@ import type {
   ResumeRequest,
   ServerEvent,
   SessionSummary,
+  SessionUsage,
   TaskEvent,
 } from '../api/types';
 
@@ -93,6 +96,8 @@ export function useChatStream() {
   const [taskEvents, setTaskEvents] = useState<TaskEvent[]>([]);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  // 输入框下方状态条:本会话累计用量(轮次/步数/token/缓存命中/上下文占用)
+  const [usage, setUsage] = useState<SessionUsage | null>(null);
   // 当前待回答断点(与对话流里最后一张未 resolved 的 breakpoint 卡对应)
   const [pendingBreakpoint, setPendingBreakpoint] = useState<Breakpoint | null>(null);
   const pendingRef = useRef<Breakpoint | null>(null);
@@ -114,6 +119,17 @@ export function useChatStream() {
   }, []);
   useEffect(() => { void refreshSessions(); }, [refreshSessions]);
 
+  /** 拉一次会话用量;切会话/流结束时调用。迟到的响应按 sessionId 丢弃,防止串号 */
+  const loadUsage = useCallback(async (sid: string) => {
+    try {
+      const data = await fetchSessionUsage(sid);
+      if (sid === sessionIdRef.current) setUsage(data);
+    } catch (err) {
+      // 用量条是旁路展示,失败不能影响对话:静默降级为不显示
+      console.warn('fetchSessionUsage failed:', err);
+    }
+  }, []);
+
   /**
    * 消费一条 SSE 流(普通 chat 或断点 resume),事件落到对话时间线。
    * - chunk:追加到指定 assistant 气泡
@@ -132,6 +148,8 @@ export function useChatStream() {
       const onEvent = (ev: ServerEvent) => {
         switch (ev.type) {
           case 'session':
+            // 同步写 ref:done 事件紧随其后落 usage,等 useEffect 会差一拍
+            sessionIdRef.current = ev.session_id;
             setSessionId(ev.session_id);
             void refreshSessions();
             break;
@@ -142,6 +160,7 @@ export function useChatStream() {
             patchAssistant((m) => ({ ...m, status: 'done' }));
             setBreakpoint(null);
             void refreshSessions();
+            if (sessionIdRef.current) void loadUsage(sessionIdRef.current);
             break;
           case 'error':
             patchAssistant((m) => ({ ...m, status: 'error', errorMessage: ev.message }));
@@ -181,9 +200,11 @@ export function useChatStream() {
       } finally {
         setStreaming(false);
         abortRef.current = null;
+        // done 之外(中断/报错/断点续跑)也收一次尾:账本里已经落下的 token 不能漏显示
+        if (sessionIdRef.current) void loadUsage(sessionIdRef.current);
       }
     },
-    [refreshSessions, setBreakpoint],
+    [refreshSessions, setBreakpoint, loadUsage],
   );
 
   const startStream = useCallback(
@@ -261,6 +282,7 @@ export function useChatStream() {
     setTaskEvents([]);
     setStreaming(false);
     setHistoryLoading(false);
+    setUsage(null);
   }, [setBreakpoint]);
 
   const newSession = useCallback(() => resetLocal(), [resetLocal]);
@@ -279,7 +301,9 @@ export function useChatStream() {
     setBreakpoint(null);
     setTaskEvents([]);
     setSessionId(id);
+    setUsage(null); // 先清掉上一个会话的数字,别让新会话顶着旧账
     setHistoryLoading(true);
+    void loadUsage(id);
     listMessages(id)
       .then((rows) => {
         if (id !== sessionIdRef.current) return;
@@ -300,12 +324,12 @@ export function useChatStream() {
         if (id === sessionIdRef.current) setMessages([]);
       })
       .finally(() => { if (id === sessionIdRef.current) setHistoryLoading(false); });
-  }, [sessionId, sessions, setBreakpoint]);
+  }, [sessionId, sessions, setBreakpoint, loadUsage]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
   return {
-    messages, sessionId, streaming, taskEvents, sessions, historyLoading,
+    messages, sessionId, streaming, taskEvents, sessions, historyLoading, usage,
     pendingBreakpoint, respondToBreakpoint,
     send, retry, newSession, selectSession, removeSession,
   };

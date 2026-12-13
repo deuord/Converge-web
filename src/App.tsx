@@ -40,6 +40,7 @@ export default function App() {
     taskEvents,
     sessions,
     historyLoading,
+    usage,
     respondToBreakpoint,
     send,
     retry,
@@ -166,6 +167,7 @@ export default function App() {
           models={models}
           model={model}
           onModelChange={setModel}
+          usage={usage}
         />
       </main>
       {rightOpen && <div className={styles.resizer} onMouseDown={startResize('right')} />}

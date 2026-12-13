@@ -92,6 +92,32 @@ export interface HealthData {
 
 export type HealthResponse = Envelope<HealthData>;
 
+/** 上下文占用:最近一次请求的输入 token / 模型窗口;window=null 时前端不显示百分比 */
+export interface ContextUsage {
+  tokens: number;
+  window: number | null;
+  ratio: number | null;
+}
+
+/** GET /api/v1/sessions/{id}/usage:会话累计用量(输入框下方状态条的数据源) */
+export interface SessionUsage {
+  session_id: string;
+  /** 轮次:会话里 user 消息条数 */
+  turns: number;
+  /** 步数:llm_call 行数(一次提问可能多步 ReAct) */
+  steps: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cached_tokens: number;
+  total_tokens: number;
+  /** 缓存命中率 = cached / prompt */
+  cache_hit_rate: number;
+  /** 输出 token ÷ 累计调用耗时(含首字);无耗时数据时 null */
+  tokens_per_second: number | null;
+  avg_latency_ms: number | null;
+  context: ContextUsage;
+}
+
 /** GET /api/v1/sessions 列表项(后端 router/schema.py 的 SessionOut) */
 export interface SessionSummary {
   session_id: string;

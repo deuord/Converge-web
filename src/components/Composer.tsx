@@ -1,7 +1,9 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
+import type { SessionUsage } from '../api/types';
 import styles from '../styles/app.module.css';
 import { SendIcon } from './icons';
 import { ModelSelect } from './ModelSelect';
+import { UsageBar } from './UsageBar';
 
 interface Props {
   onSend: (content: string) => void;
@@ -9,9 +11,11 @@ interface Props {
   models: string[];
   model: string;
   onModelChange: (m: string) => void;
+  /** 本会话累计用量;null = 还没聊过,状态条不占位 */
+  usage: SessionUsage | null;
 }
 
-export function Composer({ onSend, disabled, models, model, onModelChange }: Props) {
+export function Composer({ onSend, disabled, models, model, onModelChange, usage }: Props) {
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -52,6 +56,7 @@ export function Composer({ onSend, disabled, models, model, onModelChange }: Pro
           </button>
         </div>
       </div>
+      <UsageBar usage={usage} />
     </div>
   );
 }
