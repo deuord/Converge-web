@@ -41,7 +41,12 @@ function pendingToBreakpoint(pending: Record<string, unknown> | null): Breakpoin
   const args = (pending.args ?? {}) as Record<string, unknown>;
   const base = { step: Number(pending.step ?? 0), tool_call_id: String(pending.tool_call_id ?? '') };
   if (pending.kind === 'confirm') {
-    return { type: 'confirm_request', ...base, cmd: String(args.cmd ?? ''), cwd: String(args.cwd ?? '.') };
+    return {
+      type: 'confirm_request', ...base,
+      cmd: String(args.cmd ?? ''), cwd: String(args.cwd ?? '.'),
+      // 摘要在落断点时就算好并存进 pending,重连后仍是同一句人话
+      summary: String(pending.summary ?? ''),
+    };
   }
   return {
     type: 'ask_user', ...base,
@@ -190,12 +195,21 @@ export function useChatStream() {
             if (ev.code === 404) { setSessionId(null); void refreshSessions(); }
             break;
           case 'tool_call':
+            // plan 的 tool_call 只是配对用的「计划已记录」,紧接着的 plan 事件才是真内容;
+            // 跳过它,避免时间线上出现两张卡。
+            if (ev.name === 'plan') break;
             // 工具已执行完,结果随事件到达:插入步骤卡
             setMessages((prev) => [...prev, {
               id: nextId(), role: 'tool', toolName: ev.name, toolArgs: ev.args,
               content: ev.result, status: 'done',
             }]);
             setTaskEvents((prev) => [...prev, ev]);
+            break;
+          case 'plan':
+            setMessages((prev) => [...prev, {
+              id: nextId(), role: 'tool', toolName: 'plan',
+              toolArgs: { steps: ev.steps }, content: '', status: 'done',
+            }]);
             break;
           case 'confirm_request':
           case 'ask_user':

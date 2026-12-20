@@ -36,9 +36,9 @@ export function BreakpointCard({ message, onRespond, busy }: Props) {
       <div className={styles.bpCard}>
         <div className={styles.bpCardHead}>
           <span className={styles.bpCardTag}>需要确认</span>
-          <code className={styles.bpCardCmd}>{bp.cmd}</code>
+          <code className={styles.bpCardCmd}>{bp.summary || bp.cmd}</code>
         </div>
-        <div className={styles.bpCardHint}>执行这条命令吗？</div>
+        <div className={styles.bpCardHint}>执行这个操作吗？</div>
         <div className={styles.bpActions}>
           <button
             className={styles.bpBtnPrimary}

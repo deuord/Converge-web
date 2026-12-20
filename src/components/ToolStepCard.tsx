@@ -16,6 +16,16 @@ export function toolMeta(name: string): { label: string; mark: string; kind: str
     case 'list_recent_files': return { label: '最近访问', mark: 'L', kind: 'read' };
     case 'run_command': return { label: '执行命令', mark: '$', kind: 'cmd' };
     case 'ask_user': return { label: '向你提问', mark: '?', kind: 'ask' };
+    case 'plan': return { label: '执行计划', mark: 'P', kind: 'plan' };
+    case 'read_csv': return { label: '查看表格', mark: 'C', kind: 'read' };
+    case 'summary_csv': return { label: '统计表格', mark: 'Σ', kind: 'read' };
+    case 'read_excel': return { label: '读取表格', mark: 'X', kind: 'read' };
+    case 'write_excel': return { label: '导出表格', mark: 'X', kind: 'write' };
+    case 'read_docx': return { label: '读取文档', mark: 'W', kind: 'read' };
+    case 'write_docx': return { label: '生成文档', mark: 'W', kind: 'write' };
+    case 'md_to_html': return { label: '转换文档', mark: 'H', kind: 'write' };
+    case 'move_file': return { label: '整理文件', mark: 'M', kind: 'write' };
+    case 'make_dir': return { label: '新建目录', mark: '+', kind: 'write' };
     case '工具结果': return { label: '工具结果', mark: '✓', kind: 'result' };
     default: return { label: name, mark: '•', kind: 'other' };
   }
@@ -29,6 +39,15 @@ export function argSummary(name: string, args?: Record<string, unknown>): string
     return String(args.path ?? '');
   }
   if (name === 'ask_user') return String(args.question ?? '');
+  if (name === 'plan' && Array.isArray(args.steps)) {
+    const steps = args.steps as string[];
+    return steps.length + ' 步: ' + steps.slice(0, 2).join(' → ') + (steps.length > 2 ? ' …' : '');
+  }
+  if (name === 'summary_csv') return String(args.group_by_col ?? '') + ' / ' + String(args.agg_func ?? '');
+  if (name === 'move_file' && Array.isArray(args.paths)) return (args.paths as string[]).length + ' 个文件';
+  if (name === 'read_csv' || name === 'read_excel' || name === 'read_docx' || name === 'write_excel' || name === 'write_docx' || name === 'md_to_html') {
+    return String(args.path ?? '');
+  }
   const keys = Object.keys(args);
   return keys.length ? `${keys[0]}=${String(args[keys[0]])}` : '';
 }

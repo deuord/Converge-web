@@ -37,6 +37,14 @@ export interface ConfirmRequestEvent {
   tool_call_id: string;
   cmd: string;
   cwd: string;
+  /** 工具注册时提供的摘要(如「将移动 3 个文件」),前端优先显示;为空回退 cmd */
+  summary: string;
+}
+
+export interface PlanEvent {
+  type: 'plan';
+  step: number;
+  steps: string[];
 }
 
 export interface AskUserEvent {
@@ -55,10 +63,11 @@ export type ServerEvent =
   | ErrorEvent
   | ToolCallEvent
   | ConfirmRequestEvent
-  | AskUserEvent;
+  | AskUserEvent
+  | PlanEvent;
 
 /** 工具类任务事件,收进右侧任务抽屉展示 */
-export type TaskEvent = ToolCallEvent | ConfirmRequestEvent | AskUserEvent;
+export type TaskEvent = ToolCallEvent | ConfirmRequestEvent | AskUserEvent | PlanEvent;
 
 /** 权限模式:四档互斥,对应后端 common/permission.py 的 PermissionMode。
  *  默认 workspace —— 能用但不失控;full 才放行工作区外路径。 */

@@ -11,13 +11,15 @@ interface Props {
 
 function taskTitle(ev: TaskEvent): string {
   if (ev.type === 'tool_call') return ev.name;
-  if (ev.type === 'confirm_request') return '命令确认';
+  if (ev.type === 'confirm_request') return ev.summary ? '操作确认' : '命令确认';
+  if (ev.type === 'plan') return '执行计划';
   return '澄清提问';
 }
 
 function taskDetail(ev: TaskEvent): string {
   if (ev.type === 'tool_call') return ev.result || JSON.stringify(ev.args);
-  if (ev.type === 'confirm_request') return ev.cmd;
+  if (ev.type === 'confirm_request') return ev.summary || ev.cmd;
+  if (ev.type === 'plan') return ev.steps.map((s, i) => String(i + 1) + '. ' + s).join('\n');
   return ev.question;
 }
 
