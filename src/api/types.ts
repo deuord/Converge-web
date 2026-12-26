@@ -11,6 +11,12 @@ export interface ChunkEvent {
   content: string;
 }
 
+/** 模型思考过程(reasoning_content)。与正文 chunk 分列,前端单独折叠展示,不进正文。 */
+export interface ReasoningEvent {
+  type: 'reasoning';
+  content: string;
+}
+
 export interface DoneEvent {
   type: 'done';
 }
@@ -26,6 +32,8 @@ export interface ErrorEvent {
 export interface ToolCallEvent {
   type: 'tool_call';
   step: number;
+  /** 模型给的 tool_call id:工具卡用它精确取该次 write/edit 的 diff */
+  tool_call_id?: string;
   name: string;
   args: Record<string, unknown>;
   result: string;
@@ -59,6 +67,7 @@ export interface AskUserEvent {
 export type ServerEvent =
   | SessionEvent
   | ChunkEvent
+  | ReasoningEvent
   | DoneEvent
   | ErrorEvent
   | ToolCallEvent
@@ -159,6 +168,8 @@ export interface HistoryMessage {
   seq: number;
   role: 'user' | 'assistant' | 'tool' | 'system';
   content: string | null;
+  /** 思考过程。与 content 分列:只展示,不作为正文。 */
+  reasoning_content?: string | null;
   /** 工具调用记录,v1 恒为 null */
   tool_calls: Record<string, unknown>[] | null;
   /** 关联的工具调用 id,v1 恒为 null */
@@ -172,4 +183,43 @@ export interface PageData<T> {
   total: number;
   page: number;
   page_size: number;
+}
+
+/** GET /api/v1/sessions/{id}/files 列表项:会话工作区里真实存在的文件 */
+export interface SessionFile {
+  /** 工作区相对路径(posix 风格,可能带子目录) */
+  path: string;
+  size: number;
+  modified_at: string;
+  /** uploaded = 用户上传;generated = AI 生成/写入 */
+  source: 'uploaded' | 'generated';
+  /** 是否有 write/edit 的 diff 快照(有才显示「查看改动」) */
+  has_diff: boolean;
+}
+
+/** GET /api/v1/sessions/{id}/files:文件太多时只列前 N 个并标 truncated */
+export interface SessionFileList {
+  items: SessionFile[];
+  truncated: boolean;
+}
+
+/** GET /api/v1/sessions/{id}/files/preview:md/txt/csv 文本预览 */
+export interface FilePreview {
+  path: string;
+  content: string;
+  truncated: boolean;
+}
+
+/** GET /api/v1/sessions/{id}/files/diff:一次 write/edit 的 unified diff 快照 */
+export interface FileDiff {
+  path: string;
+  op: 'write' | 'edit';
+  is_new: boolean;
+  additions: number;
+  deletions: number;
+  diff: string;
+  truncated: boolean;
+  created_at: string;
+  change_id: number;
+  tool_call_id: string | null;
 }

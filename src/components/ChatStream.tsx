@@ -1,22 +1,34 @@
 import { useEffect, useRef } from 'react';
 import type { ChatMessage } from '../hooks/useChatStream';
-import type { ResumeRequest } from '../api/types';
+import type { ResumeRequest, SessionFile } from '../api/types';
+import { groupTurns } from '../lib/turns';
 import styles from '../styles/app.module.css';
-import { MessageBubble } from './MessageBubble';
-import { BreakpointCard } from './BreakpointCard';
-import { ToolStepCard } from './ToolStepCard';
-import { DotField } from './DotField';
-import { MascotCanvas } from './MascotCanvas';
+import { TurnBlock } from './TurnBlock';
 
 interface Props {
   messages: ChatMessage[];
   onRetry: () => void;
   onRespond: (req: Omit<ResumeRequest, 'session_id' | 'model'>) => void;
   busy: boolean;
+  /** 当前会话 id:工具卡上的生成文件下载链接要用 */
+  sessionId?: string | null;
+  /** 当前会话文件:回答里的文件名可点,打开「我的文件」定位 */
+  files?: SessionFile[];
+  onOpenFile?: (path: string) => void;
 }
 
-export function ChatStream({ messages, onRetry, onRespond, busy }: Props) {
+export function ChatStream({
+  messages,
+  onRetry,
+  onRespond,
+  busy,
+  sessionId,
+  files,
+  onOpenFile,
+}: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  // 每次消息变化重新分组即可(开销极小),组内状态由 TurnBlock 自己维护
+  const turns = groupTurns(messages);
 
   // 新内容到达时滚到底部
   useEffect(() => {
@@ -26,26 +38,24 @@ export function ChatStream({ messages, onRetry, onRespond, busy }: Props) {
 
   return (
     <div className={styles.chatScroll} ref={scrollRef}>
-      {/* 空态点阵场铺满整个对话区,不受 chatInner 宽度限制(避免矩形边界) */}
-      {messages.length === 0 && (
-        <DotField pitch={13} radius={0.95} alpha={0.14} breathe ripple className={styles.emptyDotField} />
-      )}
       <div className={styles.chatInner}>
         {messages.length === 0 && (
           <div className={styles.empty}>
-            <MascotCanvas />
-            <div className={styles.emptyContent}>
-              <p>输入一句话开始对话,回复会实时流式输出。</p>
-            </div>
+            <p>输入一句话开始对话,回复会实时流式输出。</p>
           </div>
         )}
-        {messages.map((m) => {
-          if (m.role === 'tool') return <ToolStepCard key={m.id} message={m} />;
-          if (m.role === 'breakpoint') {
-            return <BreakpointCard key={m.id} message={m} onRespond={onRespond} busy={busy} />;
-          }
-          return <MessageBubble key={m.id} message={m} onRetry={onRetry} />;
-        })}
+        {turns.map((turn) => (
+          <TurnBlock
+            key={turn.key}
+            turn={turn}
+            onRetry={onRetry}
+            onRespond={onRespond}
+            busy={busy}
+            sessionId={sessionId}
+            files={files}
+            onOpenFile={onOpenFile}
+          />
+        ))}
       </div>
     </div>
   );

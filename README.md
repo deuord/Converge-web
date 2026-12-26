@@ -62,7 +62,7 @@ docs/             # 设计文档
 | GET | `/api/v1/sessions/{id}/messages` | 会话历史消息 |
 | DELETE | `/api/v1/sessions/{id}` | 软删会话 |
 
-SSE 事件：首帧 `session`（带 session_id），随后 `chunk`（正文增量）、`done`，异常时 `error`，工具调用阶段还有 `tool_call` / `confirm_request` / `ask_user`。类型定义与后端 `common/event.py` 一一对应。
+SSE 事件：首帧 `session`（带 session_id），随后 `reasoning`（思考过程增量）、`chunk`（正文增量）、`done`，异常时 `error`，工具调用阶段还有 `tool_call` / `confirm_request` / `ask_user`。类型定义与后端 `common/event.py` 一一对应。
 
 ## 断点交互（v2）
 
@@ -84,13 +84,12 @@ SSE 事件：首帧 `session`（带 session_id），随后 `chunk`（正文增�
 
 样式参数取自本机 DSH 实际源码（`dsh-client-ui-chat` 的 `ContextInjectionRow.module.css` / `ReasoningRow.module.css` / `TurnProcessNodeView.module.css`）：行高 24px、摘要 13px 灰字、标题与摘要间 2px 圆点分隔符、展开体缩进 22px、代码 11px/16px 且高度 cap 141px、对话项间距约 8–12px。历史消息里的工具结果按 `tool_call_id` 回填到对应调用卡，不再单独成一条卡（对齐 DSH 一次工具调用 = 一行 disclosure 的做法）。
 
-此外移植了 [deepclear-ui](https://github.com/KUN-NNN/deepclear-ui)（本机 profile 已装 1.3.3，`client.js` + `docs/DESIGN.md`）的美化层到 `app.module.css` 末尾：阅读排版（`line-height:1.85` + `text-wrap:pretty`、标题 `letter-spacing:-0.015em` + `text-wrap:balance`）、引用块 accent 细线、行内 code 柔底、用户气泡鲸蓝柔光、品牌标题光晕、输入框毛玻璃 + 聚焦柔光环。全部映射到本项目 CSS 变量，深浅主题自动适配；只取纯样式，未引入插件的开关/SVG 点阵画布。
+每轮（一条 user 消息起头）的过程统一收进 `TurnBlock` 折叠区：顶部一行 `已完成 · N 步 · 过程摘要`，默认收起；点击展开才看到该轮的思考过程、工具步骤与断点卡，正文始终在下方。流式进行时默认展开，结束后自动收起（用户手动点过的轮次不强制）。
 
-新会话首页有完整的 **deepclear mascot**：点阵女孩肖像（`MascotCanvas` + `src/data/girlGrid.ts`，104×73 十六进制点阵数据直接取自 deepclear-ui 的 `GIRL_GRID` 常量，逐点独立闪烁 + 显现动画）+ `deepseek / harness` 点阵字（radial-gradient + `background-clip:text`）+ 点阵背景场（`DotField` canvas：栅格、呼吸、鼠标蓝色涟漪）。输入框底部常驻点阵带与点阵字（`HIGH`，effort badge，取自 deepclear 的同名实现）。
+- **思考过程与正文分列**：后端 `reasoning_content` 经 SSE `reasoning` 事件单独累积到 `ChatMessage.reasoning`，在折叠区的「思考过程」里显示，不拼入回答正文；切换会话时也会从历史 `reasoning_content` 恢复。
+- **回答里的文件可点**：内联 code 或相对链接若命中当前会话「我的文件」里的真实文件（精确路径或唯一 basename），点击会打开右侧「我的文件」并滚动高亮该行；匹配不到按原样显示，重名不猜。
 
-**打字特效**（`CaretTrail`）：移植 deepclear-ui 的 `DcCaretTrail`——用隐藏镜像 div 测量 textarea 光标位置（textarea 的 Selection Range 测不到 rect），在光标同行走过的路径上印蓝色点阵、随时间淡出、裁剪在输入框内。真实打字时是跟着光标走的蓝色点迹；deepclear 原作主要面向 contenteditable，这里的镜像测量让它在 textarea 上也生效。全部尊重 `prefers-reduced-motion`。
-
-左下角有一个通用**设置入口**（齿轮图标），点开是按分组组织的设置面板。DeepClear 美化作为其中一个分组，提供 5 个开关（阅读排版 / 代码配色 / 毛玻璃输入框 / 聚焦光环 / 气泡柔光），SVG 胶囊开关仿 deepclear 的精确几何。设置存 localStorage（`converge:appearance`），通过 `<html>` 上的 `dc-off-*` class 即时开关效果，仿 deepclear 自己的机制。面板结构是通用的（`useAppearanceSettings` 的 `SettingGroup[]` + `SettingsPanel.extraGroups`），以后加其他设置分组直接往里扩。
+之前的 deepclear-ui 美化层（点阵肖像 / 点阵背景 / 打字特效 / 设置面板 / 毛玻璃等）已整体移除，界面回到基础样式。
 
 ## 说明
 

@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchHealth } from './api/client';
-import { CaretTrail } from './components/CaretTrail';
 import { ChatStream } from './components/ChatStream';
 import { Composer } from './components/Composer';
 import { PanelLeftIcon, PanelRightIcon } from './components/icons';
 import { SessionPanel } from './components/SessionPanel';
-import { SettingsPanel } from './components/SettingsPanel';
 import { TaskDrawer } from './components/TaskDrawer';
 import { ThemeToggle, type Theme } from './components/ThemeToggle';
-import { useAppearanceSettings } from './hooks/useAppearanceSettings';
 import { useChatStream } from './hooks/useChatStream';
 import styles from './styles/app.module.css';
 
@@ -33,6 +30,8 @@ export default function App() {
   const [rightOpen, setRightOpen] = useState(false);
   const [leftWidth, setLeftWidth] = useState(PANEL_LIMITS.left.default);
   const [rightWidth, setRightWidth] = useState(PANEL_LIMITS.right.default);
+  // 回答里的文件引用被点击:打开右侧「我的文件」并定位/高亮这个文件
+  const [fileFocus, setFileFocus] = useState<{ path: string; nonce: number } | null>(null);
   const {
     messages,
     sessionId,
@@ -50,13 +49,35 @@ export default function App() {
     newSession,
     selectSession,
     removeSession,
+    files,
+    filesTruncated,
+    filesLoading,
+    refreshFiles,
+    attachments,
+    uploading,
+    uploadError,
+    uploadFiles,
+    removeAttachment,
   } = useChatStream();
-  const appearance = useAppearanceSettings();
-
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('converge-theme', theme);
   }, [theme]);
+
+  // 换会话后别把上一会话的文件定位带过来
+  useEffect(() => {
+    setFileFocus(null);
+  }, [sessionId]);
+
+  const openSessionFile = useCallback((path: string) => {
+    setRightOpen(true);
+    setFileFocus((f) => ({ path, nonce: (f?.nonce ?? 0) + 1 }));
+  }, []);
+
+  // 稳定引用:否则 TaskDrawer 的刷新 effect 依赖每次新函数,一打开面板就反复拉文件列表
+  const handleRefreshFiles = useCallback(() => {
+    void refreshFiles();
+  }, [refreshFiles]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -108,7 +129,6 @@ export default function App() {
 
   return (
     <div className={styles.app}>
-      <CaretTrail />
       {leftOpen && (
         <>
           <SessionPanel
@@ -119,13 +139,6 @@ export default function App() {
             onSelect={selectSession}
             onDelete={removeSession}
             onNewSession={newSession}
-            footer={
-              <SettingsPanel
-                values={appearance.values}
-                onSet={appearance.set}
-                onReset={appearance.reset}
-              />
-            }
           />
           <div className={styles.resizer} onMouseDown={startResize('left')} />
         </>
@@ -163,6 +176,9 @@ export default function App() {
           onRetry={retry}
           onRespond={(req) => void respondToBreakpoint(req)}
           busy={streaming}
+          sessionId={sessionId}
+          files={files}
+          onOpenFile={openSessionFile}
         />
         <Composer
           onSend={(content) => send(content, model || undefined, permission)}
@@ -175,6 +191,11 @@ export default function App() {
           onPermissionChange={setPermission}
           streaming={streaming}
           onStop={stop}
+          attachments={attachments}
+          uploading={uploading}
+          uploadError={uploadError}
+          onUploadFiles={(picked) => void uploadFiles(picked)}
+          onRemoveAttachment={removeAttachment}
         />
       </main>
       {rightOpen && <div className={styles.resizer} onMouseDown={startResize('right')} />}
@@ -183,6 +204,13 @@ export default function App() {
         width={rightWidth}
         events={taskEvents}
         onToggle={() => setRightOpen((v) => !v)}
+        sessionId={sessionId}
+        files={files}
+        filesTruncated={filesTruncated}
+        filesLoading={filesLoading}
+        onRefreshFiles={handleRefreshFiles}
+        focusPath={fileFocus?.path ?? null}
+        focusNonce={fileFocus?.nonce ?? 0}
       />
     </div>
   );

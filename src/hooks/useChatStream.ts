@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  deleteSession, fetchSessionUsage, listMessages, listSessions, resumeChat, streamChat,
+  createSession, deleteSession, fetchSessionUsage, listMessages, listSessionFiles,
+  listSessions, resumeChat, streamChat, uploadSessionFile,
   setSessionPermission as patchSessionPermission,
 } from '../api/client';
 import type {
@@ -10,6 +11,7 @@ import type {
   PermissionMode,
   ResumeRequest,
   ServerEvent,
+  SessionFile,
   SessionSummary,
   SessionUsage,
   TaskEvent,
@@ -26,9 +28,13 @@ export interface ChatMessage {
   content: string;
   status: 'streaming' | 'done' | 'error';
   errorMessage?: string;
+  /** assistant 的思考过程(reasoning_content)。与 content 分开存,单独折叠显示。 */
+  reasoning?: string;
   // tool 专用
   toolName?: string;
   toolArgs?: Record<string, unknown>;
+  /** 模型给的 tool_call id:write/edit 工具卡据此取这次调用的 diff */
+  toolCallId?: string;
   // breakpoint 专用
   breakpoint?: Breakpoint;
   /** 断点是否已回答(回答后卡片变为"已回答/已跳过"态,不再显示控件) */
@@ -67,6 +73,7 @@ function toChatMessages(rows: HistoryMessage[]): ChatMessage[] {
     if (m.role === 'user' || m.role === 'assistant') {
       out.push({
         id: `h${m.seq}`, role: m.role, content: m.content ?? '', status: 'done',
+        reasoning: m.role === 'assistant' ? (m.reasoning_content ?? undefined) : undefined,
       });
       if (m.role === 'assistant' && m.tool_calls) {
         for (const c of m.tool_calls as Array<{ id?: string; name?: string; arguments?: unknown }>) {
@@ -75,7 +82,7 @@ function toChatMessages(rows: HistoryMessage[]): ChatMessage[] {
           out.push({
             id: `h${m.seq}-tc-${cid}`, role: 'tool', toolName: c.name ?? '工具',
             toolArgs: (c.arguments ?? {}) as Record<string, unknown>,
-            content: '', status: 'done',
+            toolCallId: cid, content: '', status: 'done',
           });
         }
       }
@@ -109,6 +116,14 @@ export function useChatStream() {
   const [permission, setPermissionState] = useState<PermissionMode>('workspace');
   // 当前待回答断点(与对话流里最后一张未 resolved 的 breakpoint 卡对应)
   const [pendingBreakpoint, setPendingBreakpoint] = useState<Breakpoint | null>(null);
+  // 会话工作区里的真实文件(上传 + AI 生成)与待发送的附件 chip
+  const [files, setFiles] = useState<SessionFile[]>([]);
+  const [filesTruncated, setFilesTruncated] = useState(false);
+  const [filesLoading, setFilesLoading] = useState(false);
+  const [attachments, setAttachments] = useState<SessionFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const uploadingRef = useRef(false);
   const pendingRef = useRef<Breakpoint | null>(null);
   const setBreakpoint = useCallback((bp: Breakpoint | null) => {
     pendingRef.current = bp;
@@ -128,6 +143,72 @@ export function useChatStream() {
     catch (err) { console.warn('listSessions failed:', err); }
   }, []);
   useEffect(() => { void refreshSessions(); }, [refreshSessions]);
+
+  /** 拉当前会话工作区文件列表;切会话/上传完成/工具执行后调用。迟到响应按 sessionId 丢弃 */
+  const refreshFiles = useCallback(async (sidArg?: string | null) => {
+    const sid = sidArg ?? sessionIdRef.current;
+    if (!sid) { setFiles([]); setFilesTruncated(false); return; }
+    setFilesLoading(true);
+    try {
+      const data = await listSessionFiles(sid);
+      if (sid !== sessionIdRef.current) return;
+      setFiles(data.items);
+      setFilesTruncated(data.truncated);
+    } catch (err) {
+      console.warn('listSessionFiles failed:', err);
+    } finally {
+      if (sid === sessionIdRef.current) setFilesLoading(false);
+    }
+  }, []);
+
+  /** 还没有会话时先建一个(上传文件需要落到会话工作区);已有则直接用 */
+  const ensureSession = useCallback(async (): Promise<string> => {
+    const existing = sessionIdRef.current;
+    if (existing) return existing;
+    const row = await createSession();
+    sessionIdRef.current = row.session_id;
+    setSessionId(row.session_id);
+    setUsage(null);
+    setSessions((prev) => [row, ...prev.filter((s) => s.session_id !== row.session_id)]);
+    void refreshSessions();
+    return row.session_id;
+  }, [refreshSessions]);
+
+  /** 依次上传选中的文件;每个成功都进文件列表并成为当前消息的附件 chip。
+   *  单个失败不影响其余文件,错误汇总成一行提示;第一次上传前会先建会话。 */
+  const uploadFiles = useCallback(async (picked: File[]) => {
+    if (picked.length === 0 || uploadingRef.current) return;
+    uploadingRef.current = true;
+    setUploading(true);
+    setUploadError(null);
+    const errors: string[] = [];
+    try {
+      for (const file of picked) {
+        try {
+          const sid = await ensureSession();
+          const row = await uploadSessionFile(sid, file);
+          if (sid === sessionIdRef.current) {
+            setFiles((prev) => [...prev.filter((f) => f.path !== row.path), row]
+              .sort((a, b) => a.path.localeCompare(b.path)));
+            setAttachments((prev) => (prev.some((f) => f.path === row.path) ? prev : [...prev, row]));
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          errors.push(`${file.name}: ${msg}`);
+        }
+      }
+    } finally {
+      uploadingRef.current = false;
+      setUploading(false);
+    }
+    if (errors.length > 0) setUploadError(errors.join('；'));
+    if (sessionIdRef.current) void refreshFiles();
+    void refreshSessions();
+  }, [ensureSession, refreshFiles, refreshSessions]);
+
+  const removeAttachment = useCallback((path: string) => {
+    setAttachments((prev) => prev.filter((f) => f.path !== path));
+  }, []);
 
   /** 切权限档位:先本地生效(下拉立刻变),再 PATCH 落库。
    *  还没有会话时不发请求——档位会随第一次 chat 请求带过去,由后端建会话时写入。 */
@@ -180,19 +261,32 @@ export function useChatStream() {
             sessionIdRef.current = ev.session_id;
             setSessionId(ev.session_id);
             void refreshSessions();
+            void refreshFiles(ev.session_id);
             break;
           case 'chunk':
             patchAssistant((m) => ({ ...m, content: m.content + ev.content }));
+            break;
+          case 'reasoning':
+            // 思考过程单独累加:绝不拼进 content(正文)
+            patchAssistant((m) => ({ ...m, reasoning: (m.reasoning ?? '') + ev.content }));
             break;
           case 'done':
             patchAssistant((m) => ({ ...m, status: 'done' }));
             setBreakpoint(null);
             void refreshSessions();
             if (sessionIdRef.current) void loadUsage(sessionIdRef.current);
+            void refreshFiles();
             break;
           case 'error':
             patchAssistant((m) => ({ ...m, status: 'error', errorMessage: ev.message }));
-            if (ev.code === 404) { setSessionId(null); void refreshSessions(); }
+            if (ev.code === 404) {
+              sessionIdRef.current = null;
+              setSessionId(null);
+              setFiles([]);
+              setFilesTruncated(false);
+              setAttachments([]);
+              void refreshSessions();
+            }
             break;
           case 'tool_call':
             // plan 的 tool_call 只是配对用的「计划已记录」,紧接着的 plan 事件才是真内容;
@@ -201,9 +295,11 @@ export function useChatStream() {
             // 工具已执行完,结果随事件到达:插入步骤卡
             setMessages((prev) => [...prev, {
               id: nextId(), role: 'tool', toolName: ev.name, toolArgs: ev.args,
-              content: ev.result, status: 'done',
+              toolCallId: ev.tool_call_id, content: ev.result, status: 'done',
             }]);
             setTaskEvents((prev) => [...prev, ev]);
+            // 写/导出/转换类工具可能刚产出文件:刷新"我的文件"与工具卡下载入口
+            void refreshFiles();
             break;
           case 'plan':
             setMessages((prev) => [...prev, {
@@ -243,10 +339,13 @@ export function useChatStream() {
         setStreaming(false);
         abortRef.current = null;
         // done 之外(中断/报错/断点续跑)也收一次尾:账本里已经落下的 token 不能漏显示
-        if (sessionIdRef.current) void loadUsage(sessionIdRef.current);
+        if (sessionIdRef.current) {
+          void loadUsage(sessionIdRef.current);
+          void refreshFiles();
+        }
       }
     },
-    [refreshSessions, setBreakpoint, loadUsage],
+    [refreshSessions, setBreakpoint, loadUsage, refreshFiles],
   );
 
   const startStream = useCallback(
@@ -262,14 +361,14 @@ export function useChatStream() {
       ]);
       await consumeStream(
         (onEvent, signal) => streamChat(
-          { content, session_id: sessionId ?? undefined, model, permission_mode: permission },
+          { content, session_id: sessionIdRef.current ?? undefined, model, permission_mode: permission },
           onEvent,
           signal,
         ),
         assistantId, controller,
       );
     },
-    [sessionId, consumeStream, setBreakpoint],
+    [consumeStream, setBreakpoint],
   );
 
   /** 回答断点:发 resume 请求,后续 chunk 进一条新的 assistant 气泡(时间线顺序自然)。 */
@@ -303,10 +402,16 @@ export function useChatStream() {
   const send = useCallback((content: string, model?: string, mode: PermissionMode = 'workspace') => {
     const text = content.trim();
     if (!text || streaming) return;
-    lastReqRef.current = { content: text, model, permission: mode };
-    setMessages((prev) => [...prev, { id: nextId(), role: 'user', content: text, status: 'done' }]);
-    void startStream(text, model, mode);
-  }, [streaming, startStream]);
+    // 附件已上传进当前会话工作区;把文件名随消息告诉模型,免得它不知道用户刚传了什么
+    const hint = attachments.length > 0
+      ? `\n\n（已上传到当前会话工作区的文件：${attachments.map((f) => f.path).join('、')}）`
+      : '';
+    const outgoing = text + hint;
+    lastReqRef.current = { content: outgoing, model, permission: mode };
+    setAttachments([]);
+    setMessages((prev) => [...prev, { id: nextId(), role: 'user', content: outgoing, status: 'done' }]);
+    void startStream(outgoing, model, mode);
+  }, [streaming, startStream, attachments]);
 
   const retry = useCallback(() => {
     const lastReq = lastReqRef.current;
@@ -330,10 +435,16 @@ export function useChatStream() {
 
   const resetLocal = useCallback(() => {
     abortRef.current?.abort();
+    sessionIdRef.current = null;
     setMessages([]);
     setSessionId(null);
     setBreakpoint(null);
     setTaskEvents([]);
+    setFiles([]);
+    setFilesTruncated(false);
+    setFilesLoading(false);
+    setAttachments([]);
+    setUploadError(null);
     setStreaming(false);
     setHistoryLoading(false);
     setUsage(null);
@@ -355,7 +466,13 @@ export function useChatStream() {
     setStreaming(false);
     setBreakpoint(null);
     setTaskEvents([]);
+    sessionIdRef.current = id;
     setSessionId(id);
+    setFiles([]);
+    setFilesTruncated(false);
+    setAttachments([]);
+    setUploadError(null);
+    void refreshFiles(id);
     setUsage(null); // 先清掉上一个会话的数字,别让新会话顶着旧账
     // 先按列表里已知的档位切(避免请求回来前下拉显示错档),列表没刷新到就用默认
     setPermissionState(sessions.find((s) => s.session_id === id)?.permission_mode ?? 'workspace');
@@ -381,7 +498,7 @@ export function useChatStream() {
         if (id === sessionIdRef.current) setMessages([]);
       })
       .finally(() => { if (id === sessionIdRef.current) setHistoryLoading(false); });
-  }, [sessionId, sessions, setBreakpoint, loadUsage]);
+  }, [sessionId, sessions, setBreakpoint, loadUsage, refreshFiles]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -389,6 +506,8 @@ export function useChatStream() {
     messages, sessionId, streaming, taskEvents, sessions, historyLoading, usage,
     permission, setPermission,
     pendingBreakpoint, respondToBreakpoint,
+    files, filesTruncated, filesLoading, refreshFiles,
+    attachments, uploading, uploadError, uploadFiles, removeAttachment,
     send, retry, stop, newSession, selectSession, removeSession,
   };
 }

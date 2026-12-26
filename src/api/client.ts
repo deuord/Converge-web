@@ -2,12 +2,16 @@ import { SSEParser } from './sse';
 import type {
   ChatRequest,
   Envelope,
+  FileDiff,
+  FilePreview,
   HealthData,
   HistoryMessage,
   PageData,
   PermissionMode,
   ResumeRequest,
   ServerEvent,
+  SessionFile,
+  SessionFileList,
   SessionSummary,
   SessionUsage,
 } from './types';
@@ -86,9 +90,94 @@ export async function resumeChat(
 /** 拉取信封接口并解包 data;HTTP 非 2xx 抛异常 */
 async function fetchEnvelope<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    // 后端信封里的 message 是人话(如「文件大小超过上限」「文件不存在」),带上它
+    let detail = '';
+    try {
+      const body: unknown = await res.json();
+      if (body && typeof body === 'object' && 'message' in body) {
+        detail = String((body as { message: unknown }).message ?? '');
+      }
+    } catch {
+      // 响应不是 JSON(代理/网关错误页):保留状态码即可
+    }
+    throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
+  }
   const body: Envelope<T> = await res.json();
   return body.data;
+}
+
+/** POST /api/v1/sessions:先建会话再上传文件(新会话还没有 session_id 时) */
+export function createSession(signal?: AbortSignal): Promise<SessionSummary> {
+  return fetchEnvelope<SessionSummary>('/api/v1/sessions', { method: 'POST', signal });
+}
+
+/** GET /api/v1/sessions/{id}/files:会话工作区实际文件(上传 + AI 生成) */
+export function listSessionFiles(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<SessionFileList> {
+  return fetchEnvelope<SessionFileList>(
+    `/api/v1/sessions/${encodeURIComponent(sessionId)}/files`,
+    { signal },
+  );
+}
+
+/** POST /api/v1/sessions/{id}/files:multipart 上传单个文件到会话工作区根目录。
+ *  重名由后端自动加序号,实际文件名看返回的 path;header 不手动设 Content-Type(boundary 由浏览器带) */
+export async function uploadSessionFile(
+  sessionId: string,
+  file: File,
+  signal?: AbortSignal,
+): Promise<SessionFile> {
+  const form = new FormData();
+  form.append('file', file);
+  return fetchEnvelope<SessionFile>(
+    `/api/v1/sessions/${encodeURIComponent(sessionId)}/files`,
+    { method: 'POST', body: form, signal },
+  );
+}
+
+/** GET /api/v1/sessions/{id}/files/preview?path=:仅 md/txt/csv,超长截断 */
+export function fetchFilePreview(
+  sessionId: string,
+  path: string,
+  signal?: AbortSignal,
+): Promise<FilePreview> {
+  const query = new URLSearchParams({ path });
+  return fetchEnvelope<FilePreview>(
+    `/api/v1/sessions/${encodeURIComponent(sessionId)}/files/preview?${query.toString()}`,
+    { signal },
+  );
+}
+
+/** GET /api/v1/sessions/{id}/files/diff?path=:patch 快照;传 toolCallId 精确到某一次工具调用 */
+export function fetchFileDiff(
+  sessionId: string,
+  path: string,
+  opts?: { toolCallId?: string; changeId?: number; signal?: AbortSignal },
+): Promise<FileDiff> {
+  const query = new URLSearchParams({ path });
+  if (opts?.toolCallId) query.set('tool_call_id', opts.toolCallId);
+  if (opts?.changeId !== undefined) query.set('change_id', String(opts.changeId));
+  return fetchEnvelope<FileDiff>(
+    `/api/v1/sessions/${encodeURIComponent(sessionId)}/files/diff?${query.toString()}`,
+    { signal: opts?.signal },
+  );
+}
+
+/** 下载/预览接口的 URL(供 <a href download> 直接用;path 必须 encode,中文/空格才正确) */
+export function fileDownloadUrl(sessionId: string, path: string): string {
+  const query = new URLSearchParams({ path });
+  return `/api/v1/sessions/${encodeURIComponent(sessionId)}/files/download?${query.toString()}`;
+}
+
+/** 前端可在线预览的后缀(和后端 service/files.py 的 _TEXT_PREVIEW_EXTS 保持一致) */
+const PREVIEWABLE_EXTS = ['.md', '.markdown', '.txt', '.csv'];
+
+export function isPreviewablePath(path: string): boolean {
+  const lower = path.toLowerCase();
+  return PREVIEWABLE_EXTS.some((ext) => lower.endsWith(ext));
 }
 
 /** GET /api/health:启动时探测后端可达性,拿默认模型与模型列表 */

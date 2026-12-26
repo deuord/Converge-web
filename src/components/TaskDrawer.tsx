@@ -1,5 +1,7 @@
-import type { TaskEvent } from '../api/types';
+import { useEffect, useState } from 'react';
+import type { SessionFile, TaskEvent } from '../api/types';
 import styles from '../styles/app.module.css';
+import { FilesPanel } from './FilesPanel';
 import { CloseIcon } from './icons';
 
 interface Props {
@@ -7,7 +9,17 @@ interface Props {
   width?: number;
   events: TaskEvent[];
   onToggle: () => void;
+  sessionId: string | null;
+  files: SessionFile[];
+  filesTruncated: boolean;
+  filesLoading: boolean;
+  onRefreshFiles: () => void;
+  /** 回答里的文件引用:切到「我的文件」并滚动高亮 */
+  focusPath?: string | null;
+  focusNonce?: number;
 }
+
+type DrawerTab = 'tasks' | 'files';
 
 function taskTitle(ev: TaskEvent): string {
   if (ev.type === 'tool_call') return ev.name;
@@ -24,34 +36,94 @@ function taskDetail(ev: TaskEvent): string {
 }
 
 /**
- * 右侧任务面板:现在只做"事件流水记录"——工具的完整过程与结果都在对话流里,
- * 回答控件也已内联到对话,这里留作回顾用了哪些工具、确认过哪些命令。
+ * 右侧面板:「任务记录」事件流水 +「我的文件」当前会话工作区文件(可下载/预览文本)。
+ * 工具的完整过程仍在对话流里,回答控件也内联在对话流;这里用于回顾和拿产物。
  */
-export function TaskDrawer({ open, width, events, onToggle }: Props) {
+export function TaskDrawer({
+  open, width, events, onToggle, sessionId, files, filesTruncated, filesLoading, onRefreshFiles,
+  focusPath, focusNonce,
+}: Props) {
+  const [tab, setTab] = useState<DrawerTab>('tasks');
+
+  // 打开面板 / 切到文件页 / 切会话时拉最新列表(文件变化不只来自工具,也可能刚上传)
+  useEffect(() => {
+    if (open) onRefreshFiles();
+  }, [open, tab, sessionId, onRefreshFiles]);
+
+  useEffect(() => {
+    if (open && focusPath) setTab('files');
+  }, [open, focusPath, focusNonce]);
+
   if (!open) return null;
 
   return (
     <aside className={styles.drawerPanel} style={width ? { width } : undefined}>
       <div className={styles.drawerHeader}>
-        <span>任务记录</span>
-        <button className={styles.iconBtn} title="收起" onClick={onToggle}>
-          <CloseIcon />
-        </button>
+        <div className={styles.drawerTabs} role="tablist" aria-label="侧边面板">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'tasks'}
+            className={`${styles.drawerTab} ${tab === 'tasks' ? styles.drawerTabActive : ''}`}
+            onClick={() => setTab('tasks')}
+          >
+            任务记录
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'files'}
+            className={`${styles.drawerTab} ${tab === 'files' ? styles.drawerTabActive : ''}`}
+            onClick={() => setTab('files')}
+          >
+            我的文件
+            {files.length > 0 && <span className={styles.fileCount}>{files.length}</span>}
+          </button>
+        </div>
+        <div className={styles.drawerHeaderActions}>
+          {tab === 'files' && sessionId && (
+            <button
+              type="button"
+              className={styles.drawerRefresh}
+              title="刷新文件列表"
+              onClick={onRefreshFiles}
+              disabled={filesLoading}
+            >
+              {filesLoading ? '刷新中…' : '刷新'}
+            </button>
+          )}
+          <button type="button" className={styles.iconBtn} title="收起" onClick={onToggle}>
+            <CloseIcon />
+          </button>
+        </div>
       </div>
-      <div className={styles.drawerBody}>
-        {events.length === 0 ? (
-          <div className={styles.drawerEmpty}>
-            工具调用、命令确认、澄清提问会记录在这里。回答请直接在对话流中操作。
-          </div>
-        ) : (
-          events.map((ev, i) => (
-            <div key={`${ev.type}-${i}`} className={styles.taskCard}>
-              <div className={styles.taskTitle}>{taskTitle(ev)}</div>
-              <div className={styles.taskDetail}>{taskDetail(ev)}</div>
+      {tab === 'tasks' ? (
+        <div className={styles.drawerBody}>
+          {events.length === 0 ? (
+            <div className={styles.drawerEmpty}>
+              工具调用、命令确认、澄清提问会记录在这里。回答请直接在对话流中操作。
             </div>
-          ))
-        )}
-      </div>
+          ) : (
+            events.map((ev, i) => (
+              <div key={`${ev.type}-${i}`} className={styles.taskCard}>
+                <div className={styles.taskTitle}>{taskTitle(ev)}</div>
+                <div className={styles.taskDetail}>{taskDetail(ev)}</div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <div className={styles.drawerBody}>
+          <FilesPanel
+            sessionId={sessionId}
+            files={files}
+            truncated={filesTruncated}
+            loading={filesLoading}
+            focusPath={focusPath}
+            focusNonce={focusNonce}
+          />
+        </div>
+      )}
     </aside>
   );
 }
